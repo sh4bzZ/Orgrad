@@ -69,8 +69,6 @@ CREATE TABLE Department (
             OR ChairStartDate IS NULL
             OR ChairEndDate >= ChairStartDate
         )
-,
-    CONSTRAINT FK_Department_Chair FOREIGN KEY (ChairID) REFERENCES Staff(PersonID)
 );
 
 CREATE TABLE Staff (
@@ -87,6 +85,10 @@ CREATE TABLE Staff (
         FOREIGN KEY (DepartmentID)
         REFERENCES Department(DepartmentID)
 );
+
+ALTER TABLE Department
+    ADD CONSTRAINT FK_Department_Chair
+    FOREIGN KEY (ChairID) REFERENCES Staff(PersonID);
 
 CREATE TABLE Faculty (
     PersonID INT PRIMARY KEY,
@@ -334,7 +336,7 @@ CREATE TABLE Scorable (
     UploadedBy INT,
     TopicName VARCHAR(150),
     Description TEXT,
-    DueDate DATETIME2,
+    DueDate TIMESTAMP,
     MaxMarks DECIMAL(8,2) NOT NULL,
     Weightage DECIMAL(5,2) NOT NULL,
 
@@ -415,7 +417,7 @@ CREATE TABLE Quiz (
 
 CREATE TABLE Exam (
     ExamID INT PRIMARY KEY,
-    ExamDate DATETIME2,
+    ExamDate TIMESTAMP,
     Type VARCHAR(30),
 
     CONSTRAINT FK_Exam_Test
@@ -478,6 +480,7 @@ CREATE TABLE Score (
         FOREIGN KEY (TranscriptID)
         REFERENCES Transcript(TranscriptID)
 );`;
+
 const SEED_SQL = `
 INSERT INTO Person (PersonID, FirstName, LastName, Email, Phone, DateOfBirth, Address) VALUES
 (1,'Amina','Khan','amina.khan@example.edu','03001234567','2003-04-12','Islamabad'),
@@ -569,37 +572,66 @@ INSERT INTO GraduateStudent (PersonID, ResearchArea, ThesisTitle, SuperVisor) VA
 (3,'Machine Learning','Classification of Network Traffic','Dr. Nadia Hussain');
 INSERT INTO Alumnus (StudID, GPA, GraduationDate, GraduationYear) VALUES
 (4,3.10,'2026-06-30',2026);
+
+-- Advance identity sequences after manually inserting IDs.
+SELECT setval(pg_get_serial_sequence('public.person', 'personid'), (SELECT MAX(personid) FROM Person));
+SELECT setval(pg_get_serial_sequence('public.department', 'departmentid'), (SELECT MAX(departmentid) FROM Department));
+SELECT setval(pg_get_serial_sequence('public.degreeprogram', 'degreeprogramid'), (SELECT MAX(degreeprogramid) FROM DegreeProgram));
+SELECT setval(pg_get_serial_sequence('public.semester', 'semesterid'), (SELECT MAX(semesterid) FROM Semester));
+SELECT setval(pg_get_serial_sequence('public.curriculum', 'curriculumid'), (SELECT MAX(curriculumid) FROM Curriculum));
+SELECT setval(pg_get_serial_sequence('public.course', 'courseid'), (SELECT MAX(courseid) FROM Course));
+SELECT setval(pg_get_serial_sequence('public.topic', 'topicid'), (SELECT MAX(topicid) FROM Topic));
+SELECT setval(pg_get_serial_sequence('public.degreehistory', 'historyid'), (SELECT MAX(historyid) FROM DegreeHistory));
+SELECT setval(pg_get_serial_sequence('public.scorable', 'scorableid'), (SELECT MAX(scorableid) FROM Scorable));
+SELECT setval(pg_get_serial_sequence('public.question', 'questionid'), (SELECT MAX(questionid) FROM Question));
+SELECT setval(pg_get_serial_sequence('public.transcript', 'transcriptid'), (SELECT MAX(transcriptid) FROM Transcript));
+SELECT setval(pg_get_serial_sequence('public.score', 'scoreid'), (SELECT MAX(scoreid) FROM Score));
 `;
 
 let db;
+
 const $ = (id) => document.getElementById(id);
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
   }[char]));
 }
 
 // GO is recognized only when it appears by itself on a line.
 // It is an editor-side batch separator; PostgreSQL never receives GO.
 function splitBatches(sql) {
-  return sql.split(/^\s*GO\s*;?\s*$/im).map(part => part.trim()).filter(Boolean);
+  return sql
+    .split(/^\s*GO\s*;?\s*$/im)
+    .map(part => part.trim())
+    .filter(Boolean);
 }
 
 function updateLineNumbers() {
-  const count = $("query").value.split("\\n").length;
-  $("lines").textContent = Array.from({ length: count }, (_, i) => i + 1).join("\\n");
+  const count = $("query").value.split("\n").length;
+  $("lines").textContent = Array.from(
+    { length: count },
+    (_, i) => i + 1
+  ).join("\n");
 }
 
 function showMessage(message, isError = false) {
-  $("output").innerHTML = `<div class="message ${isError ? "error" : ""}">${escapeHTML(message)}</div>`;
+  $("output").innerHTML = `
+    <div class="message ${isError ? "error" : ""}">
+      ${escapeHTML(message)}
+    </div>`;
 }
 
 async function renderSchema() {
   const result = await db.query(`
     SELECT table_name
     FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+    WHERE table_schema = 'public'
+      AND table_type = 'BASE TABLE'
     ORDER BY table_name;
   `);
 
@@ -608,41 +640,64 @@ async function renderSchema() {
     return;
   }
 
-  const parts = await Promise.all(result.rows.map(async ({ table_name }) => {
-    const columns = await db.query(`
-      SELECT column_name, data_type, is_nullable, column_default
-      FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = $1
-      ORDER BY ordinal_position;
-    `, [table_name]);
+  const parts = await Promise.all(
+    result.rows.map(async ({ table_name }) => {
+      const columns = await db.query(`
+        SELECT column_name, data_type, is_nullable, column_default
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = $1
+        ORDER BY ordinal_position;
+      `, [table_name]);
 
-    const constraints = await db.query(`
-      SELECT kcu.column_name, tc.constraint_type
-      FROM information_schema.table_constraints tc
-      JOIN information_schema.key_column_usage kcu
-        ON tc.constraint_name = kcu.constraint_name
-       AND tc.table_schema = kcu.table_schema
-       AND tc.table_name = kcu.table_name
-      WHERE tc.table_schema = 'public' AND tc.table_name = $1
-        AND tc.constraint_type IN ('PRIMARY KEY', 'FOREIGN KEY', 'UNIQUE')
-    `, [table_name]);
+      const constraints = await db.query(`
+        SELECT kcu.column_name, tc.constraint_type
+        FROM information_schema.table_constraints tc
+        JOIN information_schema.key_column_usage kcu
+          ON tc.constraint_name = kcu.constraint_name
+         AND tc.table_schema = kcu.table_schema
+         AND tc.table_name = kcu.table_name
+        WHERE tc.table_schema = 'public'
+          AND tc.table_name = $1
+          AND tc.constraint_type IN (
+            'PRIMARY KEY',
+            'FOREIGN KEY',
+            'UNIQUE'
+          );
+      `, [table_name]);
 
-    const keyTypes = new Map();
-    for (const row of constraints.rows) {
-      const labels = keyTypes.get(row.column_name) || [];
-      labels.push(row.constraint_type === "PRIMARY KEY" ? "PK" :
-                  row.constraint_type === "FOREIGN KEY" ? "FK" : "UNIQUE");
-      keyTypes.set(row.column_name, labels);
-    }
+      const keyTypes = new Map();
 
-    return `<details>
-      <summary>▾ ${escapeHTML(table_name)}</summary>
-      <ul>${columns.rows.map(col => `<li>
-        ${escapeHTML(col.column_name)}
-        <span style="color:#758391">${escapeHTML(col.data_type)}${keyTypes.has(col.column_name) ? " · " + keyTypes.get(col.column_name).join("/") : ""}</span>
-      </li>`).join("")}</ul>
-    </details>`;
-  }));
+      for (const row of constraints.rows) {
+        const labels = keyTypes.get(row.column_name) || [];
+
+        labels.push(
+          row.constraint_type === "PRIMARY KEY"
+            ? "PK"
+            : row.constraint_type === "FOREIGN KEY"
+              ? "FK"
+              : "UNIQUE"
+        );
+
+        keyTypes.set(row.column_name, labels);
+      }
+
+      return `<details>
+        <summary>▾ ${escapeHTML(table_name)}</summary>
+        <ul>
+          ${columns.rows.map(col => `<li>
+            ${escapeHTML(col.column_name)}
+            <span style="color:#758391">
+              ${escapeHTML(col.data_type)}
+              ${keyTypes.has(col.column_name)
+                ? " · " + keyTypes.get(col.column_name).join("/")
+                : ""}
+            </span>
+          </li>`).join("")}
+        </ul>
+      </details>`;
+    })
+  );
 
   $("schema").innerHTML = parts.join("");
 }
@@ -650,68 +705,142 @@ async function renderSchema() {
 function renderResult(result, batchNo, statementNo) {
   if (!result.fields || result.fields.length === 0) {
     const affected = result.affectedRows ?? 0;
-    return `<div class="message">Batch ${batchNo}, statement ${statementNo} completed. ${affected} row(s) affected.</div>`;
+
+    return `<div class="message">
+      Batch ${batchNo}, statement ${statementNo} completed.
+      ${affected} row(s) affected.
+    </div>`;
   }
 
   const columns = result.fields.map(field => field.name);
   const rows = result.rows || [];
-  return `<div class="batch-title">Batch ${batchNo} · Statement ${statementNo} · ${rows.length} row(s)</div>
-    <div class="table-scroll"><table>
-      <thead><tr>${columns.map(c => `<th>${escapeHTML(c)}</th>`).join("")}</tr></thead>
-      <tbody>${rows.map(row => `<tr>${columns.map(c => {
-        const value = row[c];
-        return `<td>${value === null ? '<span style="color:#7f8994">NULL</span>' : escapeHTML(typeof value === "object" ? JSON.stringify(value) : value)}</td>`;
-      }).join("")}</tr>`).join("")}</tbody>
-    </table></div>`;
+
+  return `<div class="batch-title">
+      Batch ${batchNo} · Statement ${statementNo} · ${rows.length} row(s)
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>${columns.map(c => `<th>${escapeHTML(c)}</th>`).join("")}</tr>
+        </thead>
+        <tbody>
+          ${rows.map(row => `<tr>
+            ${columns.map(c => {
+              const value = row[c];
+
+              return `<td>${
+                value === null
+                  ? '<span style="color:#7f8994">NULL</span>'
+                  : escapeHTML(
+                      typeof value === "object"
+                        ? JSON.stringify(value)
+                        : value
+                    )
+              }</td>`;
+            }).join("")}
+          </tr>`).join("")}
+        </tbody>
+      </table>
+    </div>`;
 }
 
 async function executeQuery() {
   if (!db) return;
+
   const batches = splitBatches($("query").value);
-  if (!batches.length) return showMessage("Enter a SQL query first.");
+
+  if (!batches.length) {
+    return showMessage("Enter a SQL query first.");
+  }
 
   const started = performance.now();
   const output = [];
+
   let completed = 0;
   let resultRows = 0;
   let failed = false;
 
   for (let i = 0; i < batches.length; i++) {
     try {
-      // PGlite.exec supports multiple PostgreSQL statements in a batch.
       const results = await db.exec(batches[i]);
+
       completed++;
+
       results.forEach((result, j) => {
         resultRows += result.rows?.length || 0;
         output.push(renderResult(result, i + 1, j + 1));
       });
-      if (!results.length) output.push(`<div class="message">Batch ${i + 1} completed.</div>`);
+
+      if (!results.length) {
+        output.push(
+          `<div class="message">Batch ${i + 1} completed.</div>`
+        );
+      }
     } catch (error) {
       failed = true;
-      output.push(`<div class="batch-title">Batch ${i + 1} failed</div>
-        <div class="message error">${escapeHTML(error.message)}</div>`);
-      break; // Later batches do not run after an error.
+
+      output.push(`
+        <div class="batch-title">Batch ${i + 1} failed</div>
+        <div class="message error">
+          ${escapeHTML(error.message)}
+        </div>
+      `);
+
+      break;
     }
   }
 
   $("output").innerHTML = output.join("");
+
   const elapsed = (performance.now() - started).toFixed(1);
-  $("meta").textContent = `${completed}/${batches.length} batches · ${resultRows} result row(s) · ${elapsed} ms${failed ? " · stopped on error" : ""}`;
+
+  $("meta").textContent =
+    `${completed}/${batches.length} batches · ` +
+    `${resultRows} result row(s) · ${elapsed} ms` +
+    `${failed ? " · stopped on error" : ""}`;
+
+  await renderSchema();
+}
+
+async function createDatabase() {
+  db = new PGlite();
+
+  await db.waitReady;
+  await db.exec("SET search_path TO public;");
+  await db.exec(SCHEMA_SQL);
+  await db.exec(SEED_SQL);
+
   await renderSchema();
 }
 
 async function resetDatabase() {
-  if (!confirm("Reset OrgradDB to its original schema and dummy data? Your changes will be lost.")) return;
+  if (!confirm(
+    "Reset OrgradDB to its original schema and dummy data? Your changes will be lost."
+  )) {
+    return;
+  }
+
+  $("runBtn").disabled = true;
+  $("status").textContent = "Resetting database…";
+
   try {
-    await db.close();
-    db = new PGlite();
-    await db.waitReady;
-    await db.exec(SCHEMA_SQL);
-    await db.exec(SEED_SQL);
-    await renderSchema();
-    showMessage("OrgradDB restored to its original schema and sample records.");
+    if (db) {
+      await db.close();
+    }
+
+    await createDatabase();
+
+    $("status").textContent = "● OrgradDB loaded · PostgreSQL / PGlite";
+    $("status").style.color = "var(--accent)";
+    $("runBtn").disabled = false;
+
+    showMessage(
+      "OrgradDB restored to its original schema and sample records."
+    );
+
     $("meta").textContent = "Database reset";
   } catch (error) {
+    $("status").textContent = "Database reset failed";
     showMessage(`Reset failed: ${error.message}`, true);
   }
 }
@@ -742,18 +871,18 @@ GO
 SELECT * FROM Clubs;`;
 
 async function initialize() {
+  $("runBtn").disabled = true;
+
   try {
-    db = new PGlite();
-    await db.waitReady;
-    await db.exec("SET search_path TO public;");
-    await db.exec(SCHEMA_SQL);
-    await db.exec(SEED_SQL);
+    await createDatabase();
 
     $("status").textContent = "● OrgradDB loaded · PostgreSQL / PGlite";
     $("status").style.color = "var(--accent)";
     $("runBtn").disabled = false;
-    await renderSchema();
-    showMessage("OrgradDB loaded with the university schema and dummy records. Write PostgreSQL queries or try the examples.");
+
+    showMessage(
+      "OrgradDB loaded with the university schema and sample records. Write PostgreSQL queries or try the examples."
+    );
   } catch (error) {
     $("status").textContent = "Database initialization failed";
     showMessage(error.message, true);
@@ -761,23 +890,28 @@ async function initialize() {
 }
 
 $("runBtn").addEventListener("click", executeQuery);
+
 $("query").addEventListener("input", updateLineNumbers);
+
 $("query").addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
     event.preventDefault();
     executeQuery();
   }
 });
+
 $("sampleBtn").addEventListener("click", () => {
   $("query").value = exampleQueries;
   updateLineNumbers();
   $("query").focus();
 });
+
 $("clearBtn").addEventListener("click", () => {
   $("query").value = "";
   updateLineNumbers();
   $("query").focus();
 });
+
 $("resetBtn").addEventListener("click", resetDatabase);
 
 updateLineNumbers();
