@@ -1,3 +1,4 @@
+// version 1
 import { PGlite } from "https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/index.js";
 
 const SCHEMA_SQL = `CREATE TABLE Person (
@@ -626,6 +627,16 @@ function showMessage(message, isError = false) {
     </div>`;
 }
 
+function getRowValue(row, colName) {
+  if (!row) return undefined;
+  if (Object.prototype.hasOwnProperty.call(row, colName)) {
+    return row[colName];
+  }
+  const lower = colName.toLowerCase();
+  const matchedKey = Object.keys(row).find(k => k.toLowerCase() === lower);
+  return matchedKey !== undefined ? row[matchedKey] : undefined;
+}
+
 async function renderSchema() {
   const result = await db.query(`
     SELECT table_name
@@ -726,17 +737,17 @@ function renderResult(result, batchNo, statementNo) {
         <tbody>
           ${rows.map(row => `<tr>
             ${columns.map(c => {
-              const value = row[c];
+              const value = getRowValue(row, c);
 
-              return `<td>${
-                value === null
-                  ? '<span style="color:#7f8994">NULL</span>'
-                  : escapeHTML(
-                      typeof value === "object"
-                        ? JSON.stringify(value)
-                        : value
-                    )
-              }</td>`;
+              if (value === null || value === undefined) {
+                return '<td><span style="color:#7f8994">NULL</span></td>';
+              }
+
+              return `<td>${escapeHTML(
+                typeof value === "object"
+                  ? JSON.stringify(value)
+                  : value
+              )}</td>`;
             }).join("")}
           </tr>`).join("")}
         </tbody>
