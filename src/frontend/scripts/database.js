@@ -4,9 +4,9 @@ import { PGlite } from "https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/i
 // PGlite runs inside this browser tab. IndexedDB keeps the database between reloads
 // for the same browser profile + origin. It is not a shared/server database.
 const DATABASE_DIR = "idb://orgrad-local-v1";
-const BACKEND_SCHEMA_URL = new URL("../../backend/db/schema.sql", import.meta.url);
-const FRONTEND_SCHEMA_URL = new URL("./schema.sql", import.meta.url);
-const DEMO_SEED_URL = new URL("./seed.sql", import.meta.url);
+const BACKEND_SCHEMA_URL = new URL("/src/backend/db/schema.sql", import.meta.url);
+const FRONTEND_SCHEMA_URL = new URL("/src/frontend/scripts/schema.sql", import.meta.url);
+const DEMO_SEED_URL = new URL("/src/frontend/scripts/seed.sql", import.meta.url);
 
 const REQUIRED_TABLES = [
   "person", "student", "employee", "alumnus", "department", "staff", "faculty",
