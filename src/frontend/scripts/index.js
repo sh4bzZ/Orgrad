@@ -1,4 +1,4 @@
-import { initializeDatabase, saveRecord, listRecords, getDashboardSummary } from './database.js';
+import { initializeDatabase, saveRecord, listRecords, getDashboardSummary } from '/src/frontend/scripts/database.js';
 
 const actors = {
   student: {
