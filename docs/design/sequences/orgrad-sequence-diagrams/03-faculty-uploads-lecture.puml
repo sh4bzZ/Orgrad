@@ -1,0 +1,89 @@
+@startuml
+ title UC-03 - Faculty Uploads a Lecture
+ autonumber
+ hide footbox
+ skinparam shadowing false
+ skinparam sequenceMessageAlign center
+
+ actor Faculty
+ boundary "Orgrad UI" as UI
+ control "LectureController" as Controller
+ control "LectureFileValidator" as Validator
+ entity "TeachingAssignmentRepository" as TeachingRepo
+ entity "LectureRepository (placeholder)" as LectureRepo
+ collections "Browser File Storage (placeholder)" as FileStorage
+ database "PGlite (in-browser)" as DB
+
+ Faculty -> UI : openLectureUpload(courseId)
+ activate UI
+ UI -> Controller : getUploadContext(facultyId, courseId)
+ activate Controller
+ Controller -> TeachingRepo : isFacultyAssigned(facultyId, courseId)
+ activate TeachingRepo
+ TeachingRepo -> DB : db.query(checkTeachesSql, [facultyId, courseId])
+ activate DB
+ DB --> TeachingRepo : assignmentExists
+ deactivate DB
+ TeachingRepo --> Controller : assignmentExists
+ deactivate TeachingRepo
+
+ alt Faculty is not assigned to this course
+   Controller --> UI : UploadContext.denied()
+   UI --> Faculty : showAccessDenied()
+ else Faculty is assigned
+   Controller --> UI : UploadContext.allowed()
+   UI --> Faculty : displayLectureUploadForm()
+   Faculty -> UI : submitLecture(title, topicName, file)
+   UI -> Controller : uploadLecture(facultyId, courseId, title, topicName, file)
+
+   Controller -> Validator : validateLectureFile(file, title)
+   activate Validator
+   Validator --> Controller : valid | validationErrors
+   deactivate Validator
+
+   alt File type, size, or metadata is invalid
+     Controller --> UI : UploadResult.validationError(errors)
+     UI --> Faculty : showValidationErrors(errors)
+   else File is valid
+     Controller -> FileStorage : storeFile(file)
+     activate FileStorage
+     FileStorage --> Controller : fileReference | storageError
+     deactivate FileStorage
+
+     alt File storage failed
+       Controller --> UI : UploadResult.failure(storageError)
+       UI --> Faculty : showUploadError(storageError)
+     else File stored
+       Controller -> LectureRepo : createLectureRecord(courseId, facultyId, title, topicName, fileReference)
+       activate LectureRepo
+       LectureRepo -> DB : db.query(insertLectureMetadataSql, [lectureData])
+       activate DB
+       DB --> LectureRepo : lectureRecord | missingTableError
+       deactivate DB
+       LectureRepo --> Controller : saveResult
+       deactivate LectureRepo
+
+       alt Lecture metadata saved
+         Controller --> UI : UploadResult.success(lectureRecord)
+         UI --> Faculty : showUploadConfirmation(lectureRecord)
+       else Lecture table is not implemented
+         Controller -> FileStorage : deleteFile(fileReference)
+         activate FileStorage
+         FileStorage --> Controller : cleanupResult
+         deactivate FileStorage
+         Controller --> UI : UploadResult.unavailable("Lecture schema missing")
+         UI --> Faculty : showFeatureUnavailableMessage()
+       end
+     end
+   end
+ end
+
+ deactivate Controller
+ deactivate UI
+ note over LectureRepo,DB
+   The supplied SQL schema has Course and Topic, but no Lecture,
+   LectureAttachment, or file-reference table. The LectureRepository
+   insert is therefore a deliberate placeholder. File storage is also
+   shown as a future browser-side storage component, not as an existing feature.
+ end note
+@enduml

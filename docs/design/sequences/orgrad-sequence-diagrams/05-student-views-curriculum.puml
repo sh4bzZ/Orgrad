@@ -1,0 +1,89 @@
+@startuml
+ title UC-05 - Student Views a Curriculum
+ autonumber
+ hide footbox
+ skinparam shadowing false
+ skinparam sequenceMessageAlign center
+
+ actor Student
+ boundary "Orgrad UI" as UI
+ control "CurriculumQueryController" as Controller
+ entity "StudentRepository" as StudentRepo
+ entity "DegreeHistoryRepository" as HistoryRepo
+ entity "CurriculumRepository" as CurriculumRepo
+ entity "CourseRepository" as CourseRepo
+ database "PGlite (in-browser)" as DB
+
+ Student -> UI : openMyCurriculum(studentId)
+ activate UI
+ UI -> Controller : getStudentCurriculum(studentId)
+ activate Controller
+
+ Controller -> StudentRepo : findStudentById(studentId)
+ activate StudentRepo
+ StudentRepo -> DB : db.query(findStudentSql, [studentId])
+ activate DB
+ DB --> StudentRepo : studentRow | null
+ deactivate DB
+ StudentRepo --> Controller : student | null
+ deactivate StudentRepo
+
+ alt Student does not exist
+   Controller --> UI : CurriculumResult.notFound()
+   UI --> Student : showStudentNotFound()
+ else Student exists
+   Controller -> HistoryRepo : findCurrentDegreeProgram(studentId)
+   activate HistoryRepo
+   HistoryRepo -> DB : db.query(findActiveDegreeHistorySql, [studentId])
+   activate DB
+   DB --> HistoryRepo : degreeProgram | null
+   deactivate DB
+   HistoryRepo --> Controller : degreeProgram | null
+   deactivate HistoryRepo
+
+   alt Student has no active degree history
+     Controller --> UI : CurriculumResult.noProgram()
+     UI --> Student : showNoActiveProgramMessage()
+   else Active degree program exists
+     Controller -> CurriculumRepo : findCurrentCurriculum(degreeProgramId)
+     activate CurriculumRepo
+     CurriculumRepo -> DB : db.query(findCurrentCurriculumSql, [degreeProgramId])
+     activate DB
+     DB --> CurriculumRepo : curriculum | null
+     deactivate DB
+     CurriculumRepo --> Controller : curriculum | null
+     deactivate CurriculumRepo
+
+     alt No curriculum is available for the program
+       Controller --> UI : CurriculumResult.notAvailable()
+       UI --> Student : showCurriculumUnavailable()
+     else Curriculum exists
+       Controller -> CourseRepo : findCoursesWithPrerequisites(curriculumId)
+       activate CourseRepo
+       CourseRepo -> DB : db.query(findCurriculumCoursesSql, [curriculumId])
+       activate DB
+       DB --> CourseRepo : courseRows
+       deactivate DB
+       CourseRepo --> Controller : courseList
+       deactivate CourseRepo
+
+       alt Curriculum contains no courses
+         Controller --> UI : CurriculumResult.empty(curriculum)
+         UI --> Student : displayEmptyCurriculum(curriculum)
+       else Courses are available
+         Controller --> UI : CurriculumResult.success(curriculum, courseList)
+         UI --> Student : displayCurriculum(curriculum, courseList)
+       end
+     end
+   end
+ end
+
+ deactivate Controller
+ deactivate UI
+ note over HistoryRepo,DB
+   The current program can be inferred from DegreeHistory, and courses are
+   linked to Curriculum through Course.CurriculumID. SemesterStatus can help
+   select the current curriculum. The schema does not define a separate
+   student-facing curriculum publication or visibility status.
+ end note
+@enduml

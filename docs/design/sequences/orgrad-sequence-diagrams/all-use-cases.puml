@@ -1,0 +1,460 @@
+@startuml
+ title UC-01 - Student Registers a Course
+ autonumber
+ hide footbox
+ skinparam shadowing false
+ skinparam sequenceMessageAlign center
+
+ actor Student
+ boundary "Orgrad UI" as UI
+ control "CourseRegistrationController" as Controller
+ control "RegistrationPolicy" as Policy
+ entity "StudentRepository" as StudentRepo
+ entity "CourseRepository" as CourseRepo
+ entity "EnrollmentRepository" as EnrollmentRepo
+ database "PGlite (in-browser)" as DB
+
+ Student -> UI : selectCourse(courseId)
+ activate UI
+ UI -> Controller : registerForCourse(studentId, courseId)
+ activate Controller
+
+ Controller -> StudentRepo : findStudentById(studentId)
+ activate StudentRepo
+ StudentRepo -> DB : db.query(findStudentSql, [studentId])
+ activate DB
+ DB --> StudentRepo : studentRow | null
+ deactivate DB
+ StudentRepo --> Controller : student | null
+ deactivate StudentRepo
+
+ alt Student record does not exist
+   Controller --> UI : RegistrationResult.failure("Student not found")
+   UI --> Student : showRegistrationError(message)
+ else Student record exists
+   Controller -> CourseRepo : findCourseWithSemester(courseId)
+   activate CourseRepo
+   CourseRepo -> DB : db.query(findCourseAndSemesterSql, [courseId])
+   activate DB
+   DB --> CourseRepo : courseAndSemester | null
+   deactivate DB
+   CourseRepo --> Controller : courseAndSemester | null
+   deactivate CourseRepo
+
+   alt Course does not exist
+     Controller --> UI : RegistrationResult.failure("Course not found")
+     UI --> Student : showRegistrationError(message)
+   else Course exists
+     Controller -> Policy : validateRegistration(student, course)
+     activate Policy
+     Policy -> EnrollmentRepo : isAlreadyEnrolled(studentId, courseId)
+     activate EnrollmentRepo
+     EnrollmentRepo -> DB : db.query(findEnrollmentSql, [studentId, courseId])
+     activate DB
+     DB --> EnrollmentRepo : enrollmentExists
+     deactivate DB
+     EnrollmentRepo --> Policy : enrollmentExists
+     deactivate EnrollmentRepo
+     Policy -> CourseRepo : checkSemesterStatus(course.semesterId)
+     activate CourseRepo
+     CourseRepo -> DB : db.query(findSemesterStatusSql, [semesterId])
+     activate DB
+     DB --> CourseRepo : semesterStatus
+     deactivate DB
+     CourseRepo --> Policy : semesterStatus
+     deactivate CourseRepo
+     Policy --> Controller : validationResult
+     deactivate Policy
+
+     alt Student is already enrolled
+       Controller --> UI : RegistrationResult.failure("Already enrolled")
+       UI --> Student : showRegistrationError(message)
+     else Semester is not open/current
+       Controller --> UI : RegistrationResult.failure("Registration unavailable")
+       UI --> Student : showRegistrationError(message)
+     else Registration checks pass
+       Controller -> EnrollmentRepo : createEnrollment(studentId, courseId)
+       activate EnrollmentRepo
+       EnrollmentRepo -> DB : db.query(insertEnrollmentSql, [studentId, courseId])
+       activate DB
+       DB --> EnrollmentRepo : insertResult | constraintError
+       deactivate DB
+       EnrollmentRepo --> Controller : creationResult
+       deactivate EnrollmentRepo
+
+       alt Enrollment inserted
+         Controller --> UI : RegistrationResult.success()
+         UI --> Student : showRegistrationConfirmation(course)
+       else Insert rejected by database
+         Controller --> UI : RegistrationResult.failure(error)
+         UI --> Student : showRegistrationError(message)
+       end
+     end
+   end
+ end
+
+ deactivate Controller
+ deactivate UI
+ note over Policy,DB
+   Schema-supported checks: student/course existence, SemesterStatus,
+   and duplicate prevention through Enrollment's composite primary key.
+   Placeholder checks: registration dates, section capacity, program eligibility,
+   and prerequisite completion are not fully represented in the supplied schema.
+ end note
+@enduml
+@startuml
+ title UC-02 - Admin Updates a Curriculum
+ autonumber
+ hide footbox
+ skinparam shadowing false
+ skinparam sequenceMessageAlign center
+
+ actor "Academic Admin" as Admin
+ boundary "Orgrad UI" as UI
+ control "CurriculumController" as Controller
+ entity "CurriculumRepository" as CurriculumRepo
+ entity "CourseRepository" as CourseRepo
+ database "PGlite (in-browser)" as DB
+
+ Admin -> UI : openCurriculumEditor(curriculumId)
+ activate UI
+ UI -> Controller : getCurriculumForEdit(curriculumId)
+ activate Controller
+ Controller -> CurriculumRepo : findCurriculumDetails(curriculumId)
+ activate CurriculumRepo
+ CurriculumRepo -> DB : db.query(getCurriculumDetailsSql, [curriculumId])
+ activate DB
+ DB --> CurriculumRepo : curriculumAndRelatedCourses | null
+ deactivate DB
+ CurriculumRepo --> Controller : curriculumDetails | null
+ deactivate CurriculumRepo
+
+ alt Curriculum does not exist
+   Controller --> UI : CurriculumResult.notFound()
+   UI --> Admin : showNotFoundMessage()
+ else Curriculum found
+   Controller --> UI : CurriculumResult.success(curriculumDetails)
+   UI --> Admin : displayCurriculumEditor(curriculumDetails)
+   Admin -> UI : submitCurriculumChanges(fields, selectedCourseIds)
+   UI -> Controller : updateCurriculum(curriculumId, fields, selectedCourseIds)
+
+   Controller -> Controller : validateCurriculumInput(fields, selectedCourseIds)
+   activate Controller
+   deactivate Controller
+
+   alt Required fields invalid
+     Controller --> UI : UpdateResult.validationError(errors)
+     UI --> Admin : showValidationErrors(errors)
+   else Input is valid
+     Controller -> CurriculumRepo : updateCurriculumAndCourses(curriculumId, fields, selectedCourseIds)
+     activate CurriculumRepo
+     CurriculumRepo -> DB : db.transaction(updateCurriculum, updateCourseLinks)
+     activate DB
+     DB --> CurriculumRepo : committed | constraintError
+     deactivate DB
+     CurriculumRepo --> Controller : updateResult
+     deactivate CurriculumRepo
+
+     alt Transaction committed
+       Controller --> UI : UpdateResult.success(updatedCurriculum)
+       UI --> Admin : showSaveConfirmation(updatedCurriculum)
+     else Foreign key or check constraint failed
+       Controller --> UI : UpdateResult.failure(error)
+       UI --> Admin : showSaveError(error)
+     end
+   end
+ end
+
+ deactivate Controller
+ deactivate UI
+ note over CurriculumRepo,DB
+   In the supplied schema, Curriculum stores program, semester, version,
+   and book fields. Courses are associated through Course.CurriculumID.
+   Course categories, recommended sequence, and a separate curriculum-course
+   association table are not currently modelled.
+ end note
+@enduml
+@startuml
+ title UC-03 - Faculty Uploads a Lecture
+ autonumber
+ hide footbox
+ skinparam shadowing false
+ skinparam sequenceMessageAlign center
+
+ actor Faculty
+ boundary "Orgrad UI" as UI
+ control "LectureController" as Controller
+ control "LectureFileValidator" as Validator
+ entity "TeachingAssignmentRepository" as TeachingRepo
+ entity "LectureRepository (placeholder)" as LectureRepo
+ collections "Browser File Storage (placeholder)" as FileStorage
+ database "PGlite (in-browser)" as DB
+
+ Faculty -> UI : openLectureUpload(courseId)
+ activate UI
+ UI -> Controller : getUploadContext(facultyId, courseId)
+ activate Controller
+ Controller -> TeachingRepo : isFacultyAssigned(facultyId, courseId)
+ activate TeachingRepo
+ TeachingRepo -> DB : db.query(checkTeachesSql, [facultyId, courseId])
+ activate DB
+ DB --> TeachingRepo : assignmentExists
+ deactivate DB
+ TeachingRepo --> Controller : assignmentExists
+ deactivate TeachingRepo
+
+ alt Faculty is not assigned to this course
+   Controller --> UI : UploadContext.denied()
+   UI --> Faculty : showAccessDenied()
+ else Faculty is assigned
+   Controller --> UI : UploadContext.allowed()
+   UI --> Faculty : displayLectureUploadForm()
+   Faculty -> UI : submitLecture(title, topicName, file)
+   UI -> Controller : uploadLecture(facultyId, courseId, title, topicName, file)
+
+   Controller -> Validator : validateLectureFile(file, title)
+   activate Validator
+   Validator --> Controller : valid | validationErrors
+   deactivate Validator
+
+   alt File type, size, or metadata is invalid
+     Controller --> UI : UploadResult.validationError(errors)
+     UI --> Faculty : showValidationErrors(errors)
+   else File is valid
+     Controller -> FileStorage : storeFile(file)
+     activate FileStorage
+     FileStorage --> Controller : fileReference | storageError
+     deactivate FileStorage
+
+     alt File storage failed
+       Controller --> UI : UploadResult.failure(storageError)
+       UI --> Faculty : showUploadError(storageError)
+     else File stored
+       Controller -> LectureRepo : createLectureRecord(courseId, facultyId, title, topicName, fileReference)
+       activate LectureRepo
+       LectureRepo -> DB : db.query(insertLectureMetadataSql, [lectureData])
+       activate DB
+       DB --> LectureRepo : lectureRecord | missingTableError
+       deactivate DB
+       LectureRepo --> Controller : saveResult
+       deactivate LectureRepo
+
+       alt Lecture metadata saved
+         Controller --> UI : UploadResult.success(lectureRecord)
+         UI --> Faculty : showUploadConfirmation(lectureRecord)
+       else Lecture table is not implemented
+         Controller -> FileStorage : deleteFile(fileReference)
+         activate FileStorage
+         FileStorage --> Controller : cleanupResult
+         deactivate FileStorage
+         Controller --> UI : UploadResult.unavailable("Lecture schema missing")
+         UI --> Faculty : showFeatureUnavailableMessage()
+       end
+     end
+   end
+ end
+
+ deactivate Controller
+ deactivate UI
+ note over LectureRepo,DB
+   The supplied SQL schema has Course and Topic, but no Lecture,
+   LectureAttachment, or file-reference table. The LectureRepository
+   insert is therefore a deliberate placeholder. File storage is also
+   shown as a future browser-side storage component, not as an existing feature.
+ end note
+@enduml
+@startuml
+ title UC-04 - Faculty Manages Attendance (CRUD)
+ autonumber
+ hide footbox
+ skinparam shadowing false
+ skinparam sequenceMessageAlign center
+
+ actor Faculty
+ boundary "Orgrad UI" as UI
+ control "AttendanceController" as Controller
+ entity "TeachingAssignmentRepository" as TeachingRepo
+ entity "AttendanceRepository (placeholder)" as AttendanceRepo
+ database "PGlite (in-browser)" as DB
+
+ Faculty -> UI : openAttendanceManager(courseId, date)
+ activate UI
+ UI -> Controller : loadAttendanceWorkspace(facultyId, courseId, date)
+ activate Controller
+ Controller -> TeachingRepo : isFacultyAssigned(facultyId, courseId)
+ activate TeachingRepo
+ TeachingRepo -> DB : db.query(checkTeachesSql, [facultyId, courseId])
+ activate DB
+ DB --> TeachingRepo : assignmentExists
+ deactivate DB
+ TeachingRepo --> Controller : assignmentExists
+ deactivate TeachingRepo
+
+ alt Faculty is not assigned to the course
+   Controller --> UI : WorkspaceResult.denied()
+   UI --> Faculty : showAccessDenied()
+ else Faculty is assigned
+   Controller -> AttendanceRepo : findAttendance(courseId, date)
+   activate AttendanceRepo
+   AttendanceRepo -> DB : db.query(findAttendanceSqlPlaceholder, [courseId, date])
+   activate DB
+   DB --> AttendanceRepo : attendanceRows | missingTableError
+   deactivate DB
+   AttendanceRepo --> Controller : attendanceResult
+   deactivate AttendanceRepo
+   Controller --> UI : displayAttendanceWorkspace(roster, attendanceResult)
+   UI --> Faculty : showAttendanceWorkspace()
+
+   alt Create attendance
+     Faculty -> UI : submitNewAttendance(date, attendanceEntries)
+     UI -> Controller : createAttendance(courseId, date, attendanceEntries)
+     Controller -> AttendanceRepo : createAttendanceSessionAndEntries(data)
+     activate AttendanceRepo
+     AttendanceRepo -> DB : db.query(insertAttendanceSqlPlaceholder, [data])
+     activate DB
+     DB --> AttendanceRepo : created | missingTableError
+     deactivate DB
+     AttendanceRepo --> Controller : createResult
+     deactivate AttendanceRepo
+     Controller --> UI : showCreateResult(createResult)
+     UI --> Faculty : displayCreateStatus(createResult)
+   else Read attendance
+     Faculty -> UI : requestAttendance(date)
+     UI -> Controller : getAttendance(courseId, date)
+     Controller -> AttendanceRepo : findAttendance(courseId, date)
+     activate AttendanceRepo
+     AttendanceRepo -> DB : db.query(selectAttendanceSqlPlaceholder, [courseId, date])
+     activate DB
+     DB --> AttendanceRepo : attendanceRows | missingTableError
+     deactivate DB
+     AttendanceRepo --> Controller : attendanceRows | error
+     deactivate AttendanceRepo
+     Controller --> UI : AttendanceResult(attendanceRows)
+     UI --> Faculty : displayAttendance(attendanceRows)
+   else Update attendance
+     Faculty -> UI : editAttendance(attendanceId, changes)
+     UI -> Controller : updateAttendance(attendanceId, changes)
+     Controller -> AttendanceRepo : updateAttendanceRecord(attendanceId, changes)
+     activate AttendanceRepo
+     AttendanceRepo -> DB : db.query(updateAttendanceSqlPlaceholder, [attendanceId, changes])
+     activate DB
+     DB --> AttendanceRepo : updated | notFound | missingTableError
+     deactivate DB
+     AttendanceRepo --> Controller : updateResult
+     deactivate AttendanceRepo
+     Controller --> UI : showUpdateResult(updateResult)
+     UI --> Faculty : displayUpdateStatus(updateResult)
+   else Delete attendance
+     Faculty -> UI : deleteAttendance(attendanceId)
+     UI -> Controller : deleteAttendance(attendanceId)
+     Controller -> AttendanceRepo : deleteAttendanceRecord(attendanceId)
+     activate AttendanceRepo
+     AttendanceRepo -> DB : db.query(deleteAttendanceSqlPlaceholder, [attendanceId])
+     activate DB
+     DB --> AttendanceRepo : deleted | notFound | missingTableError
+     deactivate DB
+     AttendanceRepo --> Controller : deleteResult
+     deactivate AttendanceRepo
+     Controller --> UI : showDeleteResult(deleteResult)
+     UI --> Faculty : displayDeleteStatus(deleteResult)
+   end
+ end
+
+ deactivate Controller
+ deactivate UI
+ note over AttendanceRepo,DB
+   Attendance is not represented in the supplied SQL schema. The Attendance,
+   AttendanceSession, and AttendanceRecord tables and their repository queries
+   are placeholders. Enrollment can provide the course roster, while Teaches
+   can verify the faculty-course assignment.
+ end note
+@enduml
+@startuml
+ title UC-05 - Student Views a Curriculum
+ autonumber
+ hide footbox
+ skinparam shadowing false
+ skinparam sequenceMessageAlign center
+
+ actor Student
+ boundary "Orgrad UI" as UI
+ control "CurriculumQueryController" as Controller
+ entity "StudentRepository" as StudentRepo
+ entity "DegreeHistoryRepository" as HistoryRepo
+ entity "CurriculumRepository" as CurriculumRepo
+ entity "CourseRepository" as CourseRepo
+ database "PGlite (in-browser)" as DB
+
+ Student -> UI : openMyCurriculum(studentId)
+ activate UI
+ UI -> Controller : getStudentCurriculum(studentId)
+ activate Controller
+
+ Controller -> StudentRepo : findStudentById(studentId)
+ activate StudentRepo
+ StudentRepo -> DB : db.query(findStudentSql, [studentId])
+ activate DB
+ DB --> StudentRepo : studentRow | null
+ deactivate DB
+ StudentRepo --> Controller : student | null
+ deactivate StudentRepo
+
+ alt Student does not exist
+   Controller --> UI : CurriculumResult.notFound()
+   UI --> Student : showStudentNotFound()
+ else Student exists
+   Controller -> HistoryRepo : findCurrentDegreeProgram(studentId)
+   activate HistoryRepo
+   HistoryRepo -> DB : db.query(findActiveDegreeHistorySql, [studentId])
+   activate DB
+   DB --> HistoryRepo : degreeProgram | null
+   deactivate DB
+   HistoryRepo --> Controller : degreeProgram | null
+   deactivate HistoryRepo
+
+   alt Student has no active degree history
+     Controller --> UI : CurriculumResult.noProgram()
+     UI --> Student : showNoActiveProgramMessage()
+   else Active degree program exists
+     Controller -> CurriculumRepo : findCurrentCurriculum(degreeProgramId)
+     activate CurriculumRepo
+     CurriculumRepo -> DB : db.query(findCurrentCurriculumSql, [degreeProgramId])
+     activate DB
+     DB --> CurriculumRepo : curriculum | null
+     deactivate DB
+     CurriculumRepo --> Controller : curriculum | null
+     deactivate CurriculumRepo
+
+     alt No curriculum is available for the program
+       Controller --> UI : CurriculumResult.notAvailable()
+       UI --> Student : showCurriculumUnavailable()
+     else Curriculum exists
+       Controller -> CourseRepo : findCoursesWithPrerequisites(curriculumId)
+       activate CourseRepo
+       CourseRepo -> DB : db.query(findCurriculumCoursesSql, [curriculumId])
+       activate DB
+       DB --> CourseRepo : courseRows
+       deactivate DB
+       CourseRepo --> Controller : courseList
+       deactivate CourseRepo
+
+       alt Curriculum contains no courses
+         Controller --> UI : CurriculumResult.empty(curriculum)
+         UI --> Student : displayEmptyCurriculum(curriculum)
+       else Courses are available
+         Controller --> UI : CurriculumResult.success(curriculum, courseList)
+         UI --> Student : displayCurriculum(curriculum, courseList)
+       end
+     end
+   end
+ end
+
+ deactivate Controller
+ deactivate UI
+ note over HistoryRepo,DB
+   The current program can be inferred from DegreeHistory, and courses are
+   linked to Curriculum through Course.CurriculumID. SemesterStatus can help
+   select the current curriculum. The schema does not define a separate
+   student-facing curriculum publication or visibility status.
+ end note
+@enduml

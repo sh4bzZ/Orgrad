@@ -1,0 +1,72 @@
+@startuml
+ title UC-02 - Admin Updates a Curriculum
+ autonumber
+ hide footbox
+ skinparam shadowing false
+ skinparam sequenceMessageAlign center
+
+ actor "Academic Admin" as Admin
+ boundary "Orgrad UI" as UI
+ control "CurriculumController" as Controller
+ entity "CurriculumRepository" as CurriculumRepo
+ entity "CourseRepository" as CourseRepo
+ database "PGlite (in-browser)" as DB
+
+ Admin -> UI : openCurriculumEditor(curriculumId)
+ activate UI
+ UI -> Controller : getCurriculumForEdit(curriculumId)
+ activate Controller
+ Controller -> CurriculumRepo : findCurriculumDetails(curriculumId)
+ activate CurriculumRepo
+ CurriculumRepo -> DB : db.query(getCurriculumDetailsSql, [curriculumId])
+ activate DB
+ DB --> CurriculumRepo : curriculumAndRelatedCourses | null
+ deactivate DB
+ CurriculumRepo --> Controller : curriculumDetails | null
+ deactivate CurriculumRepo
+
+ alt Curriculum does not exist
+   Controller --> UI : CurriculumResult.notFound()
+   UI --> Admin : showNotFoundMessage()
+ else Curriculum found
+   Controller --> UI : CurriculumResult.success(curriculumDetails)
+   UI --> Admin : displayCurriculumEditor(curriculumDetails)
+   Admin -> UI : submitCurriculumChanges(fields, selectedCourseIds)
+   UI -> Controller : updateCurriculum(curriculumId, fields, selectedCourseIds)
+
+   Controller -> Controller : validateCurriculumInput(fields, selectedCourseIds)
+   activate Controller
+   deactivate Controller
+
+   alt Required fields invalid
+     Controller --> UI : UpdateResult.validationError(errors)
+     UI --> Admin : showValidationErrors(errors)
+   else Input is valid
+     Controller -> CurriculumRepo : updateCurriculumAndCourses(curriculumId, fields, selectedCourseIds)
+     activate CurriculumRepo
+     CurriculumRepo -> DB : db.transaction(updateCurriculum, updateCourseLinks)
+     activate DB
+     DB --> CurriculumRepo : committed | constraintError
+     deactivate DB
+     CurriculumRepo --> Controller : updateResult
+     deactivate CurriculumRepo
+
+     alt Transaction committed
+       Controller --> UI : UpdateResult.success(updatedCurriculum)
+       UI --> Admin : showSaveConfirmation(updatedCurriculum)
+     else Foreign key or check constraint failed
+       Controller --> UI : UpdateResult.failure(error)
+       UI --> Admin : showSaveError(error)
+     end
+   end
+ end
+
+ deactivate Controller
+ deactivate UI
+ note over CurriculumRepo,DB
+   In the supplied schema, Curriculum stores program, semester, version,
+   and book fields. Courses are associated through Course.CurriculumID.
+   Course categories, recommended sequence, and a separate curriculum-course
+   association table are not currently modelled.
+ end note
+@enduml

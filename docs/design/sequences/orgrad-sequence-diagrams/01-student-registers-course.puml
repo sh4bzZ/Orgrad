@@ -1,0 +1,104 @@
+@startuml
+ title UC-01 - Student Registers a Course
+ autonumber
+ hide footbox
+ skinparam shadowing false
+ skinparam sequenceMessageAlign center
+
+ actor Student
+ boundary "Orgrad UI" as UI
+ control "CourseRegistrationController" as Controller
+ control "RegistrationPolicy" as Policy
+ entity "StudentRepository" as StudentRepo
+ entity "CourseRepository" as CourseRepo
+ entity "EnrollmentRepository" as EnrollmentRepo
+ database "PGlite (in-browser)" as DB
+
+ Student -> UI : selectCourse(courseId)
+ activate UI
+ UI -> Controller : registerForCourse(studentId, courseId)
+ activate Controller
+
+ Controller -> StudentRepo : findStudentById(studentId)
+ activate StudentRepo
+ StudentRepo -> DB : db.query(findStudentSql, [studentId])
+ activate DB
+ DB --> StudentRepo : studentRow | null
+ deactivate DB
+ StudentRepo --> Controller : student | null
+ deactivate StudentRepo
+
+ alt Student record does not exist
+   Controller --> UI : RegistrationResult.failure("Student not found")
+   UI --> Student : showRegistrationError(message)
+ else Student record exists
+   Controller -> CourseRepo : findCourseWithSemester(courseId)
+   activate CourseRepo
+   CourseRepo -> DB : db.query(findCourseAndSemesterSql, [courseId])
+   activate DB
+   DB --> CourseRepo : courseAndSemester | null
+   deactivate DB
+   CourseRepo --> Controller : courseAndSemester | null
+   deactivate CourseRepo
+
+   alt Course does not exist
+     Controller --> UI : RegistrationResult.failure("Course not found")
+     UI --> Student : showRegistrationError(message)
+   else Course exists
+     Controller -> Policy : validateRegistration(student, course)
+     activate Policy
+     Policy -> EnrollmentRepo : isAlreadyEnrolled(studentId, courseId)
+     activate EnrollmentRepo
+     EnrollmentRepo -> DB : db.query(findEnrollmentSql, [studentId, courseId])
+     activate DB
+     DB --> EnrollmentRepo : enrollmentExists
+     deactivate DB
+     EnrollmentRepo --> Policy : enrollmentExists
+     deactivate EnrollmentRepo
+     Policy -> CourseRepo : checkSemesterStatus(course.semesterId)
+     activate CourseRepo
+     CourseRepo -> DB : db.query(findSemesterStatusSql, [semesterId])
+     activate DB
+     DB --> CourseRepo : semesterStatus
+     deactivate DB
+     CourseRepo --> Policy : semesterStatus
+     deactivate CourseRepo
+     Policy --> Controller : validationResult
+     deactivate Policy
+
+     alt Student is already enrolled
+       Controller --> UI : RegistrationResult.failure("Already enrolled")
+       UI --> Student : showRegistrationError(message)
+     else Semester is not open/current
+       Controller --> UI : RegistrationResult.failure("Registration unavailable")
+       UI --> Student : showRegistrationError(message)
+     else Registration checks pass
+       Controller -> EnrollmentRepo : createEnrollment(studentId, courseId)
+       activate EnrollmentRepo
+       EnrollmentRepo -> DB : db.query(insertEnrollmentSql, [studentId, courseId])
+       activate DB
+       DB --> EnrollmentRepo : insertResult | constraintError
+       deactivate DB
+       EnrollmentRepo --> Controller : creationResult
+       deactivate EnrollmentRepo
+
+       alt Enrollment inserted
+         Controller --> UI : RegistrationResult.success()
+         UI --> Student : showRegistrationConfirmation(course)
+       else Insert rejected by database
+         Controller --> UI : RegistrationResult.failure(error)
+         UI --> Student : showRegistrationError(message)
+       end
+     end
+   end
+ end
+
+ deactivate Controller
+ deactivate UI
+ note over Policy,DB
+   Schema-supported checks: student/course existence, SemesterStatus,
+   and duplicate prevention through Enrollment's composite primary key.
+   Placeholder checks: registration dates, section capacity, program eligibility,
+   and prerequisite completion are not fully represented in the supplied schema.
+ end note
+@enduml

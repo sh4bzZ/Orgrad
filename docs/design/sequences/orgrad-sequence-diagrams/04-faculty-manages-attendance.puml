@@ -1,0 +1,106 @@
+@startuml
+ title UC-04 - Faculty Manages Attendance (CRUD)
+ autonumber
+ hide footbox
+ skinparam shadowing false
+ skinparam sequenceMessageAlign center
+
+ actor Faculty
+ boundary "Orgrad UI" as UI
+ control "AttendanceController" as Controller
+ entity "TeachingAssignmentRepository" as TeachingRepo
+ entity "AttendanceRepository (placeholder)" as AttendanceRepo
+ database "PGlite (in-browser)" as DB
+
+ Faculty -> UI : openAttendanceManager(courseId, date)
+ activate UI
+ UI -> Controller : loadAttendanceWorkspace(facultyId, courseId, date)
+ activate Controller
+ Controller -> TeachingRepo : isFacultyAssigned(facultyId, courseId)
+ activate TeachingRepo
+ TeachingRepo -> DB : db.query(checkTeachesSql, [facultyId, courseId])
+ activate DB
+ DB --> TeachingRepo : assignmentExists
+ deactivate DB
+ TeachingRepo --> Controller : assignmentExists
+ deactivate TeachingRepo
+
+ alt Faculty is not assigned to the course
+   Controller --> UI : WorkspaceResult.denied()
+   UI --> Faculty : showAccessDenied()
+ else Faculty is assigned
+   Controller -> AttendanceRepo : findAttendance(courseId, date)
+   activate AttendanceRepo
+   AttendanceRepo -> DB : db.query(findAttendanceSqlPlaceholder, [courseId, date])
+   activate DB
+   DB --> AttendanceRepo : attendanceRows | missingTableError
+   deactivate DB
+   AttendanceRepo --> Controller : attendanceResult
+   deactivate AttendanceRepo
+   Controller --> UI : displayAttendanceWorkspace(roster, attendanceResult)
+   UI --> Faculty : showAttendanceWorkspace()
+
+   alt Create attendance
+     Faculty -> UI : submitNewAttendance(date, attendanceEntries)
+     UI -> Controller : createAttendance(courseId, date, attendanceEntries)
+     Controller -> AttendanceRepo : createAttendanceSessionAndEntries(data)
+     activate AttendanceRepo
+     AttendanceRepo -> DB : db.query(insertAttendanceSqlPlaceholder, [data])
+     activate DB
+     DB --> AttendanceRepo : created | missingTableError
+     deactivate DB
+     AttendanceRepo --> Controller : createResult
+     deactivate AttendanceRepo
+     Controller --> UI : showCreateResult(createResult)
+     UI --> Faculty : displayCreateStatus(createResult)
+   else Read attendance
+     Faculty -> UI : requestAttendance(date)
+     UI -> Controller : getAttendance(courseId, date)
+     Controller -> AttendanceRepo : findAttendance(courseId, date)
+     activate AttendanceRepo
+     AttendanceRepo -> DB : db.query(selectAttendanceSqlPlaceholder, [courseId, date])
+     activate DB
+     DB --> AttendanceRepo : attendanceRows | missingTableError
+     deactivate DB
+     AttendanceRepo --> Controller : attendanceRows | error
+     deactivate AttendanceRepo
+     Controller --> UI : AttendanceResult(attendanceRows)
+     UI --> Faculty : displayAttendance(attendanceRows)
+   else Update attendance
+     Faculty -> UI : editAttendance(attendanceId, changes)
+     UI -> Controller : updateAttendance(attendanceId, changes)
+     Controller -> AttendanceRepo : updateAttendanceRecord(attendanceId, changes)
+     activate AttendanceRepo
+     AttendanceRepo -> DB : db.query(updateAttendanceSqlPlaceholder, [attendanceId, changes])
+     activate DB
+     DB --> AttendanceRepo : updated | notFound | missingTableError
+     deactivate DB
+     AttendanceRepo --> Controller : updateResult
+     deactivate AttendanceRepo
+     Controller --> UI : showUpdateResult(updateResult)
+     UI --> Faculty : displayUpdateStatus(updateResult)
+   else Delete attendance
+     Faculty -> UI : deleteAttendance(attendanceId)
+     UI -> Controller : deleteAttendance(attendanceId)
+     Controller -> AttendanceRepo : deleteAttendanceRecord(attendanceId)
+     activate AttendanceRepo
+     AttendanceRepo -> DB : db.query(deleteAttendanceSqlPlaceholder, [attendanceId])
+     activate DB
+     DB --> AttendanceRepo : deleted | notFound | missingTableError
+     deactivate DB
+     AttendanceRepo --> Controller : deleteResult
+     deactivate AttendanceRepo
+     Controller --> UI : showDeleteResult(deleteResult)
+     UI --> Faculty : displayDeleteStatus(deleteResult)
+   end
+ end
+
+ deactivate Controller
+ deactivate UI
+ note over AttendanceRepo,DB
+   Attendance is not represented in the supplied SQL schema. The Attendance,
+   AttendanceSession, and AttendanceRecord tables and their repository queries
+   are placeholders. Enrollment can provide the course roster, while Teaches
+   can verify the faculty-course assignment.
+ end note
+@enduml
