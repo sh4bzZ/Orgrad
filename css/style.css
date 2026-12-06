@@ -43,3 +43,8 @@ td{color:#d0d8df}tr:nth-child(even) td{background:#1b2229}
 .error{background:#2b1b1d;color:#ffaaaa}.batch-title{color:#9aa6b2;font-size:12px;margin:12px 0 7px}
 .footer{color:var(--muted);font-size:11px;margin-top:12px}
 @media(max-width:760px){.app{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}.tree{max-height:240px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.shortcut{width:100%;margin:0}.main{padding:12px}.brand small{display:none}}
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
