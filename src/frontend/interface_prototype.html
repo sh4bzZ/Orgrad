@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#112a36" />
-  <meta name="description" content="Orgrad university academic and student management frontend prototype." />
+  <meta name="description" content="Orgrad university academic and student management frontend backed by browser-local PGlite." />
   <title>Orgrad — University Workspace</title>
   <link rel="stylesheet" href="/src/frontend/styles/styles.css" />
 </head>
@@ -31,14 +31,16 @@
           <option value="timetableAdmin">Timetable Administrator</option>
           <option value="examController">Examination Controller</option>
         </select>
-        <p>Role preview only · no sign-in</p>
+        <p>Role preview only · authentication placeholder</p>
       </div>
 
       <nav class="main-nav" id="mainNav" aria-label="Main navigation"></nav>
 
       <div class="sidebar-footer">
-        <div class="connection-indicator"><span></span><div><strong>Prototype mode</strong><small>Database not connected</small></div></div>
-        <div class="sidebar-footnote">Orgrad · Academic management</div>
+        <div class="connection-indicator" id="dbIndicator" data-state="loading">
+          <span></span><div><strong id="dbStatusTitle">Starting local database</strong><small id="dbStatusDetail">Loading PGlite…</small></div>
+        </div>
+        <div class="sidebar-footnote">Orgrad · Browser-local PostgreSQL</div>
       </div>
     </aside>
 
@@ -49,18 +51,18 @@
           <div class="breadcrumb"><span>ORGRAD</span><i>/</i><span id="breadcrumbCurrent">WORKSPACE</span></div>
         </div>
         <div class="topbar-right">
-          <span class="prototype-pill"><span></span> FRONTEND PREVIEW</span>
+          <span class="prototype-pill" id="databasePill" data-state="loading"><span></span><span id="databasePillLabel">CONNECTING DATABASE</span></span>
           <div class="actor-avatar" id="actorAvatar" aria-hidden="true">S</div>
           <div class="actor-heading"><strong id="actorName">Student</strong><small id="actorMeta">Personal workspace</small></div>
         </div>
       </header>
 
       <div class="content-wrap" id="content" tabindex="-1"></div>
-      <footer class="page-footer">Orgrad is a proposed university management system. This frontend is a non-persistent UI prototype.</footer>
+      <footer class="page-footer">Orgrad uses PGlite in this browser. Local data is not shared across browsers or devices; actor selection is not authentication.</footer>
     </main>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/src/frontend/scripts/app.js" defer></script>
+  <script type="module" src="/src/frontend/scripts/app.js"></script>
 </body>
 </html>
