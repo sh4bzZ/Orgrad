@@ -1,219 +1,708 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+const actors = {
+  student: {
+    label: 'Student', meta: 'Personal workspace', initials: 'S',
+    intro: 'Keep track of your courses, assessments, and academic record from one place.',
+    groups: [{ label: 'My workspace', items: ['overview', 'myCourses', 'myAssessments', 'myRecord'] }]
+  },
+  faculty: {
+    label: 'Faculty Member', meta: 'Teaching workspace', initials: 'F',
+    intro: 'Manage your teaching assignments, publish course assessments, and record assignment scores.',
+    groups: [{ label: 'Teaching', items: ['overview', 'teaching', 'assessments', 'marks'] }]
+  },
+  admissions: {
+    label: 'Admissions Officer', meta: 'Admissions workspace', initials: 'A',
+    intro: 'Register new students and create their personal and admission records.',
+    groups: [{ label: 'Admissions', items: ['overview', 'students', 'degreeHistory'] }]
+  },
+  registrar: {
+    label: 'Registrar', meta: 'Academic records', initials: 'R',
+    intro: 'Maintain student academic records, course enrolments, and transcript summary records.',
+    groups: [{ label: 'Academic records', items: ['overview', 'students', 'degreeHistory', 'enrollments', 'transcripts'] }]
+  },
+  hr: {
+    label: 'HR / Faculty Administrator', meta: 'People management', initials: 'H',
+    intro: 'Maintain employee information and the faculty and staff records associated with each person.',
+    groups: [{ label: 'People', items: ['overview', 'faculty', 'staff'] }]
+  },
+  departmentAdmin: {
+    label: 'Department Administrator', meta: 'Department workspace', initials: 'D',
+    intro: 'Maintain department details, faculty and staff records, degree programs, and the course catalog.',
+    groups: [{ label: 'Department', items: ['overview', 'departments', 'faculty', 'staff', 'programs', 'courses'] }]
+  },
+  departmentHead: {
+    label: 'Department Head', meta: 'Department leadership', initials: 'DH',
+    intro: 'Review departmental structure and associate faculty with the courses they teach.',
+    groups: [{ label: 'Department', items: ['overview', 'departments', 'faculty', 'teaching'] }]
+  },
+  academicAdmin: {
+    label: 'Academic Administrator', meta: 'Academic structure', initials: 'AA',
+    intro: 'Set up semesters and degree programs, and review the academic reporting scope.',
+    groups: [{ label: 'Academic administration', items: ['overview', 'semesters', 'programs', 'reports'] }]
+  },
+  programCoordinator: {
+    label: 'Program Coordinator', meta: 'Program workspace', initials: 'P',
+    intro: 'Maintain program curriculum versions and the courses associated with each curriculum.',
+    groups: [{ label: 'Program design', items: ['overview', 'curriculum', 'courses'] }]
+  },
+  timetableAdmin: {
+    label: 'Timetable Administrator', meta: 'Scheduling workspace', initials: 'T',
+    intro: 'Review the scheduling requirements and the data structures still needed to support them.',
+    groups: [{ label: 'Scheduling', items: ['overview', 'scheduling'] }]
+  },
+  examController: {
+    label: 'Examination Controller', meta: 'Examination workspace', initials: 'E',
+    intro: 'Create examination records and review the current assessment and marks workflow.',
+    groups: [{ label: 'Examinations', items: ['overview', 'exams', 'marks'] }]
+  }
+};
 
-:root {
-  --ink: #172b35;
-  --muted: #71818a;
-  --muted-2: #9aa7ad;
-  --paper: #f5f7f6;
-  --surface: #ffffff;
-  --line: #e7ece9;
-  --navy: #112a36;
-  --navy-2: #183b49;
-  --teal: #2d897f;
-  --teal-dark: #236e67;
-  --teal-soft: #e9f4f1;
-  --gold: #c99447;
-  --shadow: 0 12px 35px rgba(20, 49, 59, .06);
-  --radius: 16px;
+const pageDefinitions = {
+  students: {
+    title: 'Student registration', eyebrow: 'STUDENT MANAGEMENT',
+    description: 'Create a student profile and admission record. Personal details are stored in Person and student-specific details are stored in Student.',
+    entity: 'Person · Student', action: 'Register student', formTitle: 'New student record',
+    fields: [
+      { section: 'Personal information' },
+      { name: 'FirstName', label: 'First name', type: 'text', required: true, max: 80 },
+      { name: 'LastName', label: 'Last name', type: 'text', required: true, max: 80 },
+      { name: 'Email', label: 'Email address', type: 'email', max: 254 },
+      { name: 'Phone', label: 'Phone number', type: 'tel', max: 30 },
+      { name: 'DateOfBirth', label: 'Date of birth', type: 'date' },
+      { name: 'Address', label: 'Address', type: 'textarea', max: 300, full: true },
+      { section: 'Admission information' },
+      { name: 'RegistrationNumber', label: 'Registration number', type: 'text', required: true, max: 40 },
+      { name: 'AdmissionDate', label: 'Admission date', type: 'date', required: true },
+      { name: 'CurrentCGPA', label: 'Current CGPA', type: 'number', min: 0, maxValue: 4, step: '0.01', hint: 'Optional · must be between 0.00 and 4.00.' }
+    ],
+    note: 'A program assignment is stored separately in DegreeHistory. The database form for this screen creates the Person and Student records; link the student to a DegreeProgram through the academic-history workflow.'
+  },
+  faculty: {
+    title: 'Faculty management', eyebrow: 'PEOPLE MANAGEMENT',
+    description: 'Maintain a faculty member’s person, employee, and faculty-specific information.',
+    entity: 'Person · Employee · Faculty', action: 'Add faculty member', formTitle: 'New faculty record',
+    fields: [
+      { section: 'Personal information' },
+      { name: 'FirstName', label: 'First name', type: 'text', required: true, max: 80 },
+      { name: 'LastName', label: 'Last name', type: 'text', required: true, max: 80 },
+      { name: 'Email', label: 'Email address', type: 'email', max: 254 },
+      { name: 'Phone', label: 'Phone number', type: 'tel', max: 30 },
+      { name: 'DateOfBirth', label: 'Date of birth', type: 'date' },
+      { name: 'Address', label: 'Address', type: 'textarea', max: 300, full: true },
+      { section: 'Employment information' },
+      { name: 'EmployeeNumber', label: 'Employee number', type: 'text', required: true, max: 40 },
+      { name: 'HireDate', label: 'Hire date', type: 'date', required: true },
+      { name: 'EmploymentStatus', label: 'Employment status', type: 'select', required: true, options: ['Active', 'On leave', 'Inactive', 'Contract'] },
+      { name: 'Salary', label: 'Salary', type: 'number', min: 0, step: '0.01' },
+      { section: 'Faculty information' },
+      { name: 'Specialization', label: 'Specialization', type: 'text', max: 200 },
+      { name: 'OfficeNumber', label: 'Office number', type: 'text', max: 30 },
+      { name: 'AcademicRank', label: 'Academic rank', type: 'text', max: 80 },
+      { name: 'JobTitle', label: 'Job title', type: 'text', max: 100 },
+      { name: 'Shift', label: 'Shift', type: 'text', max: 50 }
+    ],
+    note: 'PersonID is generated by Person and is reused as EmpID and Faculty.PersonID. Creating the linked records will require one coordinated backend operation. The current Faculty table has no DepartmentID, and there is no Faculty–Department affiliation table, so the department affiliation use case needs a schema extension.'
+  },
+  staff: {
+    title: 'Staff management', eyebrow: 'PEOPLE MANAGEMENT',
+    description: 'Create an employee and associate the staff member with a department.',
+    entity: 'Person · Employee · Staff', action: 'Add staff member', formTitle: 'New staff record',
+    fields: [
+      { section: 'Personal information' },
+      { name: 'FirstName', label: 'First name', type: 'text', required: true, max: 80 },
+      { name: 'LastName', label: 'Last name', type: 'text', required: true, max: 80 },
+      { name: 'Email', label: 'Email address', type: 'email', max: 254 },
+      { name: 'Phone', label: 'Phone number', type: 'tel', max: 30 },
+      { name: 'Address', label: 'Address', type: 'textarea', max: 300, full: true },
+      { section: 'Employment and department' },
+      { name: 'EmployeeNumber', label: 'Employee number', type: 'text', required: true, max: 40 },
+      { name: 'HireDate', label: 'Hire date', type: 'date', required: true },
+      { name: 'EmploymentStatus', label: 'Employment status', type: 'select', required: true, options: ['Active', 'On leave', 'Inactive', 'Contract'] },
+      { name: 'Salary', label: 'Salary', type: 'number', min: 0, step: '0.01' },
+      { name: 'DepartmentID', label: 'Department ID', type: 'number', required: true, min: 1, hint: 'Enter the existing DepartmentID foreign key.' },
+      { name: 'JobTitle', label: 'Job title', type: 'text', max: 100 },
+      { name: 'Shift', label: 'Shift', type: 'text', max: 50 }
+    ],
+    note: 'PersonID is shared by Employee and Staff. DepartmentID must refer to an existing Department record.'
+  },
+  departments: {
+    title: 'Department management', eyebrow: 'ACADEMIC STRUCTURE',
+    description: 'Create a department and maintain its contact details and chairperson information.',
+    entity: 'Department', action: 'Create department', formTitle: 'New department',
+    fields: [
+      { name: 'DepartmentName', label: 'Department name', type: 'text', required: true, max: 150 },
+      { name: 'DepartmentCode', label: 'Department code', type: 'text', required: true, max: 20 },
+      { name: 'OfficeLocation', label: 'Office location', type: 'text', max: 200 },
+      { name: 'ContactMail', label: 'Contact email', type: 'email', max: 254 },
+      { section: 'Chairperson (optional)' },
+      { name: 'ChairID', label: 'Chair / staff PersonID', type: 'number', min: 1, hint: 'The chair must already exist as a Staff member.' },
+      { name: 'ChairStartDate', label: 'Chair start date', type: 'date' },
+      { name: 'ChairEndDate', label: 'Chair end date', type: 'date' }
+    ], note: 'The ChairID foreign key references Staff.PersonID, not Faculty.PersonID directly.'
+  },
+  programs: {
+    title: 'Degree programs', eyebrow: 'PROGRAM MANAGEMENT',
+    description: 'Maintain the degree programs administered by each department.',
+    entity: 'DegreeProgram', action: 'Create degree program', formTitle: 'New degree program',
+    fields: [
+      { name: 'DepartmentID', label: 'Department ID', type: 'number', required: true, min: 1, hint: 'Existing DepartmentID foreign key.' },
+      { name: 'ProgramCode', label: 'Program code', type: 'text', required: true, max: 30 },
+      { name: 'ProgramName', label: 'Program name', type: 'text', required: true, max: 150 },
+      { name: 'TotalCreditHours', label: 'Total credit hours', type: 'number', required: true, min: 1, step: '1' },
+      { name: 'Duration', label: 'Duration', type: 'text', max: 50, hint: 'For example, a duration label used by your institution.' }
+    ], note: 'The current DegreeProgram table stores program name, code, total credit hours, duration, and its department. It does not include a separate degree-level or program-status field.'
+  },
+  curriculum: {
+    title: 'Curriculum management', eyebrow: 'PROGRAM DESIGN',
+    description: 'Create a curriculum version for a degree program and semester, with optional book references.',
+    entity: 'Curriculum', action: 'Create curriculum version', formTitle: 'New curriculum version',
+    fields: [
+      { name: 'DegreeProgramID', label: 'Degree program ID', type: 'number', required: true, min: 1 },
+      { name: 'SemesterID', label: 'Semester ID', type: 'number', required: true, min: 1 },
+      { name: 'Version', label: 'Version', type: 'text', required: true, max: 30 },
+      { name: 'PrimaryBook', label: 'Primary book', type: 'text', max: 300 },
+      { name: 'SecondaryBook', label: 'Secondary book', type: 'text', max: 300 }
+    ], note: 'The supplied Curriculum table links a program and semester and stores a version and book references. Course membership is represented through Course.CurriculumID.'
+  },
+  courses: {
+    title: 'Course catalog', eyebrow: 'ACADEMIC STRUCTURE',
+    description: 'Maintain the course code, title, credit hours, curriculum and semester association, and an optional prerequisite.',
+    entity: 'Course', action: 'Create course', formTitle: 'New course',
+    fields: [
+      { name: 'CourseCode', label: 'Course code', type: 'text', required: true, max: 30 },
+      { name: 'CourseName', label: 'Course name', type: 'text', required: true, max: 150 },
+      { name: 'CreditHours', label: 'Credit hours', type: 'number', required: true, min: 0.1, step: '0.5' },
+      { name: 'SemesterID', label: 'Semester ID', type: 'number', required: true, min: 1 },
+      { name: 'CurriculumID', label: 'Curriculum ID', type: 'number', required: true, min: 1 },
+      { name: 'PrerequisiteCourse', label: 'Prerequisite CourseID', type: 'number', min: 1, hint: 'Leave blank when no prerequisite is required.' },
+      { name: 'Description', label: 'Course description', type: 'textarea', full: true }
+    ], note: 'Foreign-key inputs must refer to existing records. The database stores one prerequisite course per course; a broader prerequisite rule set is not represented.'
+  },
+  semesters: {
+    title: 'Semester management', eyebrow: 'ACADEMIC CALENDAR',
+    description: 'Create a semester and define its name, start and end dates, and current status.',
+    entity: 'Semester', action: 'Create semester', formTitle: 'New semester',
+    fields: [
+      { name: 'SemesterName', label: 'Semester name', type: 'text', required: true, max: 80 },
+      { name: 'StartDate', label: 'Start date', type: 'date', required: true },
+      { name: 'EndDate', label: 'End date', type: 'date', required: true },
+      { name: 'SemesterStatus', label: 'Semester status', type: 'select', options: ['Planned', 'Registration', 'Active', 'Completed', 'Archived'] }
+    ], note: 'The SQL schema has semester start/end dates and SemesterStatus. Registration start and end dates mentioned in the use cases are not columns in the current Semester table.'
+  },
+  degreeHistory: {
+    title: 'Student program history', eyebrow: 'STUDENT ACADEMIC INFORMATION',
+    description: 'Associate a student with a degree program and record the period during which that program applies.',
+    entity: 'DegreeHistory', action: 'Add program history', formTitle: 'New degree history record',
+    fields: [
+      { name: 'PersonID', label: 'Student PersonID / StudID', type: 'number', required: true, min: 1 },
+      { name: 'DegreeProgramID', label: 'Degree program ID', type: 'number', required: true, min: 1 },
+      { name: 'StartDate', label: 'Program start date', type: 'date' },
+      { name: 'EndDate', label: 'Program end date', type: 'date', hint: 'Leave blank while this is the current program.' }
+    ],
+    note: 'DegreeHistory references Student.StudID through PersonID and DegreeProgram.DegreeProgramID. The database can retain more than one program-history row for a student.'
+  },
+  enrollments: {
+    title: 'Course enrolment', eyebrow: 'REGISTRATION',
+    description: 'Associate a student with a course for the current schema’s course-level enrolment model.',
+    entity: 'Enrollment', action: 'Register student in course', formTitle: 'New enrolment',
+    fields: [
+      { name: 'StudID', label: 'Student ID', type: 'number', required: true, min: 1 },
+      { name: 'CourseID', label: 'Course ID', type: 'number', required: true, min: 1 }
+    ],
+    note: 'Enrollment is keyed by StudID and CourseID. The current SQL does not include section selection, registration date, enrollment status, attempt number, capacity, or add/drop history described in the TeX use cases.'
+  },
+  teaching: {
+    title: 'Faculty teaching assignments', eyebrow: 'TEACHING RESPONSIBILITIES',
+    description: 'Associate a faculty member with a course so teaching responsibilities can be recorded.',
+    entity: 'Teaches', action: 'Assign faculty to course', formTitle: 'New teaching assignment',
+    fields: [
+      { name: 'PersonID', label: 'Faculty PersonID', type: 'number', required: true, min: 1 },
+      { name: 'CourseID', label: 'Course ID', type: 'number', required: true, min: 1 }
+    ], note: 'Teaches uses a composite key of PersonID and CourseID. This is a course-level relationship; the database does not contain a section-level workload or assignment-date field.'
+  },
+  assessments: {
+    title: 'Course assessments', eyebrow: 'TEACHING & ASSESSMENT',
+    description: 'Create a scorable item for a course, then select its assessment subtype to enter the subtype-specific fields supported by the schema.',
+    entity: 'Scorable · Assignment / Test · subtype', action: 'Create assessment', formTitle: 'New course assessment',
+    fields: [
+      { section: 'Assessment details' },
+      { name: 'CourseID', label: 'Course ID', type: 'number', required: true, min: 1 },
+      { name: 'CurriculumID', label: 'Curriculum ID', type: 'number', min: 1 },
+      { name: 'UploadedBy', label: 'Faculty PersonID (uploaded by)', type: 'number', min: 1 },
+      { name: 'TopicName', label: 'Topic name', type: 'text', max: 150 },
+      { name: 'Description', label: 'Description / instructions', type: 'textarea', full: true },
+      { name: 'DueDate', label: 'Due date and time', type: 'datetime-local' },
+      { name: 'MaxMarks', label: 'Maximum marks', type: 'number', required: true, min: 0.01, step: '0.01' },
+      { name: 'Weightage', label: 'Weightage (%)', type: 'number', required: true, min: 0, maxValue: 100, step: '0.01' },
+      { section: 'Assessment type' },
+      { name: 'AssessmentKind', label: 'Assessment type', type: 'select', required: true, options: ['Assignment', 'Homework', 'Project', 'Quiz', 'Exam'], hint: 'This selector determines which subtype fields appear below.' },
+      { name: 'FileFormat', label: 'Accepted file format', type: 'text', max: 50, when: 'Assignment' },
+      { name: 'Instructions', label: 'Assignment instructions', type: 'textarea', full: true, when: 'Assignment' },
+      { name: 'GroupSize', label: 'Project group size', type: 'number', min: 1, step: '1', when: 'Project' },
+      { name: 'Duration', label: 'Test duration (minutes)', type: 'number', min: 1, step: '1', when: ['Quiz', 'Exam'] },
+      { name: 'TotalQuestions', label: 'Total questions', type: 'number', min: 1, step: '1', when: ['Quiz', 'Exam'] },
+      { name: 'QuizType', label: 'Quiz type', type: 'text', max: 80, when: 'Quiz' },
+      { name: 'ExamDate', label: 'Exam date and time', type: 'datetime-local', when: 'Exam' },
+      { name: 'Type', label: 'Exam type', type: 'text', max: 30, when: 'Exam' }
+    ], note: 'AssessmentKind is a UI-only selector. The backend must create the Scorable row and its related subtype rows using Assignment, Homework, Project, Test, Quiz, or Exam. The schema stores an exam date but not start/end times, room, or section.'
+  },
+  exams: {
+    title: 'Examination management', eyebrow: 'EXAMINATIONS',
+    description: 'Create an examination as a Scorable item with its linked Test and Exam subtype records.',
+    entity: 'Scorable · Test · Exam', action: 'Schedule examination', formTitle: 'New examination',
+    fields: [
+      { name: 'CourseID', label: 'Course ID', type: 'number', required: true, min: 1 },
+      { name: 'CurriculumID', label: 'Curriculum ID', type: 'number', min: 1 },
+      { name: 'UploadedBy', label: 'Faculty PersonID', type: 'number', min: 1 },
+      { name: 'TopicName', label: 'Topic name', type: 'text', max: 150 },
+      { name: 'Description', label: 'Description', type: 'textarea', full: true },
+      { name: 'MaxMarks', label: 'Maximum marks', type: 'number', required: true, min: 0.01, step: '0.01' },
+      { name: 'Weightage', label: 'Weightage (%)', type: 'number', required: true, min: 0, maxValue: 100, step: '0.01' },
+      { name: 'ExamDate', label: 'Exam date and time', type: 'datetime-local' },
+      { name: 'Type', label: 'Exam type', type: 'text', max: 30 },
+      { name: 'Duration', label: 'Duration (minutes)', type: 'number', required: true, min: 1, step: '1' },
+      { name: 'TotalQuestions', label: 'Total questions', type: 'number', required: true, min: 1, step: '1' }
+    ], note: 'The current Exam table stores ExamDate and Type. The Test table stores duration and question count. Exam time slots, rooms, sections, and conflict checking are not represented in the supplied SQL schema.'
+  },
+  marks: {
+    title: 'Assignment marks', eyebrow: 'MARKS & GRADES',
+    description: 'Record a score for a student’s assignment deliverable.',
+    entity: 'Deliverable', action: 'Record assignment score', formTitle: 'New assignment score',
+    fields: [
+      { name: 'StudID', label: 'Student ID', type: 'number', required: true, min: 1 },
+      { name: 'AsgnID', label: 'Assignment ID', type: 'number', required: true, min: 1 },
+      { name: 'ScoreGiven', label: 'Score given', type: 'number', min: 0, step: '0.01' }
+    ], note: 'Deliverable records assignment scores only. The Score table has no marks-obtained column, and the current schema has no examination-mark or finalized course-result table. Exam marks and final grades therefore remain outside this prototype’s supported data-entry scope.'
+  },
+  transcripts: {
+    title: 'Transcript records', eyebrow: 'ACADEMIC RECORDS',
+    description: 'Create the transcript summary record supported by the current database.',
+    entity: 'Transcript', action: 'Create transcript summary', formTitle: 'New transcript summary',
+    fields: [
+      { name: 'CGPA', label: 'Cumulative GPA', type: 'number', min: 0, maxValue: 4, step: '0.01', hint: 'Optional · must be between 0.00 and 4.00.' },
+      { name: 'IssueDate', label: 'Issue date', type: 'date', required: true }
+    ], note: 'The current Transcript table contains only TranscriptID, CGPA, and IssueDate. Student linkage is made indirectly through Score.TranscriptID, and the schema does not yet store a finalized per-course grade/credit breakdown for a formal transcript.'
+  },
+  myCourses: {
+    title: 'My courses', eyebrow: 'STUDENT WORKSPACE',
+    description: 'Your course enrolments will appear here when the application is connected to the university database.',
+    entity: 'Student · Enrollment · Course', readOnly: true,
+    emptyTitle: 'No course information available', emptyText: 'There are no connected records to display in this prototype. The live view can be populated from Enrollment and Course for the signed-in student.',
+    note: 'The supplied schema records student-to-course enrolment. It does not include course sections or a timetable.'
+  },
+  myAssessments: {
+    title: 'My assessments', eyebrow: 'STUDENT WORKSPACE',
+    description: 'Review assessments associated with your enrolled courses once the database connection is implemented.',
+    entity: 'Scorable · Assignment · Test · Exam', readOnly: true,
+    emptyTitle: 'No assessments available', emptyText: 'Assessment details will appear here after course and assessment records are available from the backend.',
+    note: 'The schema stores scorable items and their assignment, quiz, project, homework, or exam subtypes. It does not provide file upload or submission attachment storage.'
+  },
+  myRecord: {
+    title: 'My academic record', eyebrow: 'STUDENT WORKSPACE',
+    description: 'Review your academic profile and transcript summary when personal records are connected.',
+    entity: 'Student · DegreeHistory · Score · Transcript', readOnly: true,
+    emptyTitle: 'No academic record connected', emptyText: 'Your program history, CGPA, and transcript summaries will be displayed here after a secure student sign-in and database connection are available.',
+    note: 'This preview does not implement authentication or retrieve personal student information.'
+  },
+  reports: {
+    title: 'Academic performance reports', eyebrow: 'REPORTING',
+    description: 'Review the intended reporting scope and the records that can contribute to future reports.',
+    entity: 'Student · Enrollment · Deliverable · Score · Transcript', readOnly: true,
+    emptyTitle: 'Reports are not generated in this prototype', emptyText: 'Semester result sheets, program summaries, department performance, GPA trends, and pass rates require backend queries and finalized result rules.',
+    note: 'The current schema contains source records for some aggregates, but does not include the finalized course result, grading scale, or full semester result structures described in the use cases.'
+  },
+  scheduling: {
+    title: 'Class scheduling & room allocation', eyebrow: 'SCHEDULING',
+    description: 'This workspace represents the timetable administrator use case from the requirements document.',
+    entity: 'Not represented in current SQL schema', planned: true,
+    emptyTitle: 'Scheduling data model is not available yet', emptyText: 'The use cases call for sections, class meetings, classrooms, assigned days and times, and conflict prevention. Those entities and relationships are not present in the supplied SQL schema.',
+    note: 'This module is intentionally shown as planned and does not offer a form that would write unsupported data.'
+  }
+};
+
+const navLabels = {
+  overview: ['Overview', 'O'], students: ['Students', 'ST'], faculty: ['Faculty', 'FA'], staff: ['Staff', 'SF'],
+  departments: ['Departments', 'DP'], programs: ['Degree programs', 'PR'], curriculum: ['Curriculum', 'CU'], degreeHistory: ['Program history', 'PH'],
+  courses: ['Course catalog', 'CO'], semesters: ['Semesters', 'SE'], enrollments: ['Enrolment', 'EN'],
+  teaching: ['Teaching assignments', 'TA'], assessments: ['Assessments', 'AS'], exams: ['Examinations', 'EX'],
+  marks: ['Assignment marks', 'MK'], transcripts: ['Transcripts', 'TR'], myCourses: ['My courses', 'MC'],
+  myAssessments: ['My assessments', 'MA'], myRecord: ['Academic record', 'AR'], reports: ['Performance reports', 'RP'],
+  scheduling: ['Class scheduling', 'CS']
+};
+
+const icons = { overview: '⌂', students: 'S', faculty: 'F', staff: 'W', departments: 'D', programs: 'P', curriculum: 'C', courses: 'K', semesters: 'T', enrollments: 'E', teaching: 'A', assessments: 'Q', exams: 'X', marks: 'M', transcripts: 'R', degreeHistory: 'H', myCourses: 'C', myAssessments: 'A', myRecord: 'R', reports: '↗', scheduling: '◷' };
+
+let currentActor = 'student';
+let currentPage = 'overview';
+let toastTimer;
+
+const actorSelect = document.getElementById('actorSelect');
+const navElement = document.getElementById('mainNav');
+const contentElement = document.getElementById('content');
+const sidebar = document.getElementById('sidebar');
+const toastElement = document.getElementById('toast');
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 }
 
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-html { min-width: 320px; background: var(--paper); }
-body { margin: 0; color: var(--ink); background: var(--paper); font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; }
-button, input, select, textarea { font: inherit; }
-button, select { cursor: pointer; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid rgba(45, 137, 127, .24); outline-offset: 2px; }
-a { color: inherit; text-decoration: none; }
-
-.app-shell { min-height: 100vh; display: grid; grid-template-columns: 256px minmax(0, 1fr); }
-.sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 26px 17px 18px; color: #e9f0f1; background: var(--navy); overflow-y: auto; z-index: 10; }
-.brand { display: flex; align-items: center; gap: 11px; padding: 0 11px 28px; }
-.brand-mark { width: 35px; height: 35px; border: 1px solid rgba(255,255,255,.32); border-radius: 11px; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 3px; transform: rotate(-4deg); }
-.brand-mark span { display: block; width: 4px; border-radius: 5px; background: #75c6b8; }
-.brand-mark span:nth-child(1) { height: 10px; opacity: .65; }
-.brand-mark span:nth-child(2) { height: 18px; }
-.brand-mark span:nth-child(3) { height: 13px; opacity: .8; }
-.brand-copy { display: flex; flex-direction: column; gap: 2px; }
-.brand-copy strong { font: 800 22px/1 'Manrope', sans-serif; letter-spacing: -.9px; color: #fff; }
-.brand-copy small { color: #89a0a8; font-size: 8px; font-weight: 700; letter-spacing: 1.25px; }
-.role-switcher { margin: 0 3px 23px; padding: 14px 13px 12px; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; }
-.role-switcher label { display: block; margin-bottom: 8px; color: #a8bac0; font-size: 10px; font-weight: 700; letter-spacing: .9px; text-transform: uppercase; }
-.role-switcher select { width: 100%; height: 38px; padding: 0 30px 0 10px; color: #f8fbfb; background: #1b3b48; border: 1px solid #31525d; border-radius: 8px; font-size: 12px; font-weight: 600; }
-.role-switcher select option { color: #172b35; background: white; }
-.role-switcher p { margin: 8px 0 0; color: #7e969e; font-size: 10px; }
-.main-nav { display: flex; flex-direction: column; gap: 22px; }
-.nav-group-label { padding: 0 12px; margin-bottom: 7px; color: #78919a; font-size: 9px; font-weight: 700; letter-spacing: 1.25px; text-transform: uppercase; }
-.nav-items { display: grid; gap: 4px; }
-.nav-item { width: 100%; min-height: 39px; display: flex; align-items: center; gap: 11px; padding: 0 12px; color: #a9bbc0; background: transparent; border: 0; border-radius: 9px; text-align: left; font-size: 12px; font-weight: 600; transition: background .18s ease, color .18s ease; }
-.nav-item:hover { color: #fff; background: rgba(255,255,255,.07); }
-.nav-item.active { color: #fff; background: #204e57; box-shadow: inset 3px 0 #75c6b8; }
-.nav-icon { width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; color: #8ebbb4; font-size: 13px; font-weight: 700; }
-.nav-item.active .nav-icon { color: #a1e0d2; }
-.sidebar-footer { margin-top: auto; padding: 20px 7px 0; }
-.connection-indicator { display: flex; gap: 9px; align-items: center; padding: 12px 11px; border-top: 1px solid rgba(255,255,255,.09); border-bottom: 1px solid rgba(255,255,255,.09); }
-.connection-indicator > span { width: 7px; height: 7px; border-radius: 50%; background: #d7a75f; box-shadow: 0 0 0 4px rgba(215,167,95,.12); }
-.connection-indicator div { display: flex; flex-direction: column; gap: 3px; }
-.connection-indicator strong { font-size: 10px; color: #d9e4e6; }
-.connection-indicator small { color: #8299a0; font-size: 9px; }
-.sidebar-footnote { padding: 13px 10px 0; color: #6e8790; font-size: 9px; }
-
-.main-area { min-width: 0; display: flex; flex-direction: column; }
-.topbar { height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 0 42px; background: rgba(255,255,255,.82); border-bottom: 1px solid var(--line); }
-.topbar-left, .topbar-right { display: flex; align-items: center; }
-.breadcrumb { display: flex; align-items: center; gap: 10px; color: #94a1a5; font-size: 9px; font-weight: 700; letter-spacing: 1.35px; }
-.breadcrumb span:last-child { color: #52666e; }
-.breadcrumb i { color: #c5cecb; font-style: normal; }
-.topbar-right { gap: 12px; }
-.prototype-pill { display: inline-flex; align-items: center; gap: 7px; margin-right: 9px; padding: 7px 10px; border: 1px solid #dcebe6; border-radius: 30px; color: #4d8078; background: #f3faf7; font-size: 9px; font-weight: 700; letter-spacing: .55px; }
-.prototype-pill span { width: 6px; height: 6px; border-radius: 50%; background: #51a58f; }
-.actor-avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: #276e66; background: #e5f1ed; font: 800 12px 'Manrope', sans-serif; }
-.actor-heading { display: flex; flex-direction: column; gap: 3px; }
-.actor-heading strong { color: #344a53; font-size: 11px; }
-.actor-heading small { color: #96a3a7; font-size: 9px; }
-.mobile-menu { display: none !important; }
-.content-wrap { width: min(1180px, 100%); margin: 0 auto; padding: 39px 42px 44px; flex: 1; }
-.page-footer { padding: 0 42px 22px; color: #a0abae; font-size: 10px; }
-
-.page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 27px; }
-.eyebrow { margin-bottom: 9px; color: var(--teal); font-size: 9px; font-weight: 800; letter-spacing: 1.45px; text-transform: uppercase; }
-h1, h2, h3, p { margin-top: 0; }
-h1, h2, h3 { font-family: 'Manrope', sans-serif; }
-.page-heading h1 { margin: 0 0 9px; color: #1c333d; font-size: clamp(25px, 3vw, 33px); line-height: 1.15; font-weight: 800; letter-spacing: -1.2px; }
-.page-heading p { max-width: 690px; margin: 0; color: #7c8b90; font-size: 13px; line-height: 1.65; }
-.primary-button, .secondary-button { min-height: 41px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 16px; border-radius: 9px; font-size: 11px; font-weight: 700; transition: transform .15s ease, background .15s ease; }
-.primary-button { color: #fff; background: var(--teal); border: 1px solid var(--teal); box-shadow: 0 5px 13px rgba(45,137,127,.16); }
-.primary-button:hover { background: var(--teal-dark); transform: translateY(-1px); }
-.secondary-button { color: #52666e; background: #fff; border: 1px solid #dfe7e3; }
-.secondary-button:hover { background: #f6faf8; }
-.button-plus { font-size: 17px; line-height: 0; font-weight: 400; }
-
-.dashboard-intro { position: relative; overflow: hidden; min-height: 205px; display: flex; align-items: center; justify-content: space-between; gap: 30px; padding: 34px 37px; margin-bottom: 21px; color: #fff; background: linear-gradient(118deg, #173744 0%, #245d62 100%); border-radius: 18px; box-shadow: var(--shadow); }
-.dashboard-intro::after { content: ''; position: absolute; width: 310px; height: 310px; right: 2%; top: -170px; border: 1px solid rgba(255,255,255,.09); border-radius: 50%; box-shadow: 0 0 0 30px rgba(255,255,255,.025), 0 0 0 66px rgba(255,255,255,.02); }
-.dashboard-intro-copy { position: relative; z-index: 1; max-width: 650px; }
-.dashboard-intro .eyebrow { color: #9fd8ca; }
-.dashboard-intro h1 { max-width: 590px; margin: 0 0 11px; color: #fff; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; letter-spacing: -1.2px; }
-.dashboard-intro p { max-width: 590px; margin: 0; color: #c4d7d8; font-size: 12px; line-height: 1.7; }
-.intro-seal { position: relative; z-index: 1; width: 110px; height: 110px; flex: 0 0 110px; display: grid; place-items: center; border: 1px solid rgba(180,226,216,.28); border-radius: 50%; color: #b0e1d6; font: 800 28px 'Manrope', sans-serif; box-shadow: 0 0 0 11px rgba(255,255,255,.035), 0 0 0 25px rgba(255,255,255,.025); }
-.intro-seal small { position: absolute; bottom: 26px; color: #9bc9c2; font: 700 7px 'DM Sans', sans-serif; letter-spacing: 1.3px; }
-
-.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 31px 0 14px; }
-.section-heading h2 { margin: 0; color: #29424b; font-size: 16px; letter-spacing: -.35px; }
-.section-heading p { margin: 3px 0 0; color: #96a2a5; font-size: 10px; }
-.section-kicker { color: #8e9da0; font-size: 9px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; }
-.quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
-.quick-card { min-height: 143px; padding: 19px; display: flex; flex-direction: column; align-items: flex-start; gap: 9px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; text-align: left; box-shadow: 0 4px 15px rgba(20,49,59,.025); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
-.quick-card:hover { transform: translateY(-2px); border-color: #c9e0d8; box-shadow: var(--shadow); }
-.quick-card-icon { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 9px; color: #367f76; background: #edf6f2; font: 700 13px 'Manrope', sans-serif; }
-.quick-card strong { color: #2a414b; font-size: 12px; }
-.quick-card span:last-child { color: #859398; font-size: 10px; line-height: 1.5; }
-
-.panel-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, .85fr); gap: 15px; }
-.panel { padding: 21px 22px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 15px rgba(20,49,59,.025); }
-.panel h3 { margin: 0 0 6px; color: #2b424b; font-size: 13px; }
-.panel-lead { margin-bottom: 17px; color: #8b999e; font-size: 10px; line-height: 1.6; }
-.workflow-list { display: grid; gap: 0; }
-.workflow-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid #eef1ef; }
-.workflow-row:first-child { border-top: 0; padding-top: 0; }
-.workflow-number { width: 25px; height: 25px; flex: 0 0 25px; display: grid; place-items: center; color: #43857c; background: #edf6f2; border-radius: 8px; font: 700 10px 'Manrope', sans-serif; }
-.workflow-row strong { display: block; margin: 1px 0 4px; color: #40565d; font-size: 10px; }
-.workflow-row p { margin: 0; color: #93a0a3; font-size: 9px; line-height: 1.5; }
-.scope-note { padding: 14px 15px; background: #f7faf8; border: 1px solid #e8efeb; border-radius: 11px; }
-.scope-note .note-label { display: block; margin-bottom: 6px; color: #43877b; font-size: 8px; font-weight: 800; letter-spacing: .9px; text-transform: uppercase; }
-.scope-note p { margin: 0; color: #78898e; font-size: 10px; line-height: 1.65; }
-.scope-note strong { color: #49616a; }
-
-.meta-strip { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 15px; }
-.meta-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid #e4ece8; border-radius: 7px; color: #708187; background: #fbfcfb; font-size: 9px; }
-.meta-chip strong { color: #4f696f; font-weight: 700; }
-.page-columns { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(260px, .7fr); gap: 15px; align-items: start; }
-.action-panel { padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 15px rgba(20,49,59,.025); }
-.action-panel h2 { margin: 0 0 6px; color: #2d454e; font-size: 15px; }
-.action-panel > p { margin: 0 0 19px; color: #8b999d; font-size: 10px; line-height: 1.6; }
-.empty-state { min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 25px 20px; text-align: center; background: #fbfcfb; border: 1px dashed #dce6e1; border-radius: 12px; }
-.empty-icon { width: 44px; height: 44px; display: grid; place-items: center; margin-bottom: 12px; border-radius: 13px; color: #4a8c80; background: #edf6f2; font: 800 15px 'Manrope', sans-serif; }
-.empty-state h3 { margin: 0 0 6px; color: #435a61; font-size: 12px; }
-.empty-state p { max-width: 360px; margin: 0; color: #91a0a3; font-size: 10px; line-height: 1.65; }
-.empty-state .secondary-button { margin-top: 14px; }
-
-.form-panel { display: none; margin-top: 16px; padding: 23px; background: #fff; border: 1px solid #dfe9e4; border-radius: var(--radius); box-shadow: var(--shadow); }
-.form-panel.open { display: block; animation: reveal .18s ease-out; }
-@keyframes reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-.form-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; margin-bottom: 20px; }
-.form-heading h2 { margin: 0 0 5px; color: #29434c; font-size: 16px; }
-.form-heading p { margin: 0; color: #91a0a3; font-size: 10px; line-height: 1.5; }
-.close-form { width: 30px; height: 30px; border: 1px solid #e4ebe7; border-radius: 8px; color: #718388; background: #fff; font-size: 17px; }
-.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 16px; }
-.form-section-label { grid-column: 1 / -1; padding: 13px 0 0; margin-top: 1px; border-top: 1px solid #eef2ef; color: #46877d; font-size: 9px; font-weight: 800; letter-spacing: .9px; text-transform: uppercase; }
-.form-section-label:first-child { padding-top: 0; border-top: 0; }
-.field { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-.field.full { grid-column: 1 / -1; }
-.field label { color: #5b6e73; font-size: 10px; font-weight: 700; }
-.field label .required { color: #c36b5d; margin-left: 2px; }
-.field input, .field select, .field textarea { width: 100%; min-height: 39px; padding: 9px 11px; border: 1px solid #e0e8e3; border-radius: 8px; color: #344a52; background: #fcfdfc; outline: 0; font-size: 11px; transition: border-color .15s ease, box-shadow .15s ease; }
-.field textarea { min-height: 86px; resize: vertical; line-height: 1.5; }
-.field input::placeholder, .field textarea::placeholder { color: #b0bbbc; }
-.field input:focus, .field select:focus, .field textarea:focus { border-color: #80b9ad; box-shadow: 0 0 0 3px rgba(45,137,127,.09); }
-.field-hint { margin-top: -2px; color: #9aa7a9; font-size: 9px; line-height: 1.4; }
-.form-actions { display: flex; justify-content: flex-end; gap: 9px; padding-top: 19px; margin-top: 20px; border-top: 1px solid #eef2ef; }
-.form-feedback { display: none; margin-top: 15px; padding: 11px 13px; color: #5d756e; background: #eff7f3; border: 1px solid #dcece4; border-radius: 8px; font-size: 10px; line-height: 1.55; }
-.form-feedback.show { display: block; }
-
-.support-card { padding: 21px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
-.support-card h3 { margin: 0 0 8px; color: #334c55; font-size: 12px; }
-.support-card p { margin: 0; color: #87969a; font-size: 10px; line-height: 1.7; }
-.support-card + .support-card { margin-top: 13px; }
-.support-card.warning { background: #fffcf7; border-color: #f0e5d2; }
-.support-card.warning h3 { color: #88683e; }
-.support-card.warning p { color: #98876f; }
-.support-card .tag { display: inline-flex; padding: 5px 7px; margin-bottom: 11px; border-radius: 6px; color: #967345; background: #f8f0e2; font-size: 8px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; }
-.scope-list { display: grid; gap: 10px; margin-top: 14px; }
-.scope-list div { display: flex; align-items: flex-start; gap: 8px; color: #809095; font-size: 9px; line-height: 1.5; }
-.scope-list span { color: #569285; font-weight: 800; }
-.planned-banner { display: flex; align-items: flex-start; gap: 12px; padding: 16px; margin-bottom: 16px; color: #7c694d; background: #fffaf1; border: 1px solid #efe2ca; border-radius: 11px; }
-.planned-banner .planned-icon { width: 25px; height: 25px; flex: 0 0 25px; display: grid; place-items: center; border-radius: 7px; color: #9d7947; background: #f6ecd9; font-weight: 800; }
-.planned-banner strong { display: block; margin-bottom: 4px; color: #80653d; font-size: 10px; }
-.planned-banner p { margin: 0; color: #9a896f; font-size: 9px; line-height: 1.6; }
-
-.toast { position: fixed; right: 25px; bottom: 24px; max-width: 380px; padding: 13px 16px; color: #fff; background: #183c48; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; box-shadow: 0 12px 28px rgba(10,33,41,.2); font-size: 11px; line-height: 1.5; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s ease, transform .2s ease; z-index: 30; }
-.toast.show { opacity: 1; transform: translateY(0); }
-.icon-button { width: 34px; height: 34px; display: grid; place-items: center; color: #526970; background: #fff; border: 1px solid #e2e9e5; border-radius: 9px; }
-
-@media (max-width: 1100px) {
-  .app-shell { grid-template-columns: 230px minmax(0, 1fr); }
-  .topbar { padding: 0 28px; }
-  .content-wrap { padding: 32px 28px 38px; }
-  .page-footer { padding: 0 28px 20px; }
-  .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+function getAllNavItems(actor) {
+  return actors[actor].groups.flatMap(group => group.items);
 }
-@media (max-width: 820px) {
-  .app-shell { display: block; }
-  .sidebar { position: fixed; left: 0; top: 0; width: 256px; transform: translateX(-105%); transition: transform .22s ease; box-shadow: 15px 0 35px rgba(13,37,45,.18); }
-  .sidebar.open { transform: translateX(0); }
-  .topbar { height: 66px; padding: 0 20px; }
-  .mobile-menu { display: grid !important; margin-right: 12px; }
-  .content-wrap { padding: 29px 20px 35px; }
-  .page-footer { padding: 0 20px 18px; }
-  .panel-grid, .page-columns { grid-template-columns: 1fr; }
-  .intro-seal { width: 83px; height: 83px; flex-basis: 83px; font-size: 22px; }
-  .intro-seal small { bottom: 18px; font-size: 6px; }
+
+function renderNavigation() {
+  const actor = actors[currentActor];
+  navElement.innerHTML = actor.groups.map(group => `
+    <section class="nav-group">
+      <div class="nav-group-label">${esc(group.label)}</div>
+      <div class="nav-items">
+        ${group.items.map(key => {
+          const label = navLabels[key];
+          return `<button class="nav-item ${currentPage === key ? 'active' : ''}" type="button" data-page="${key}" ${currentPage === key ? 'aria-current="page"' : ''}>
+            <span class="nav-icon" aria-hidden="true">${esc(icons[key] || label[1])}</span><span>${esc(label[0])}</span>
+          </button>`;
+        }).join('')}
+      </div>
+    </section>`).join('');
 }
-@media (max-width: 560px) {
-  .topbar-right { gap: 8px; }
-  .prototype-pill { display: none; }
-  .actor-heading small { display: none; }
-  .content-wrap { padding: 24px 15px 30px; }
-  .topbar { padding: 0 15px; }
-  .page-footer { padding: 0 15px 17px; }
-  .page-heading { display: block; }
-  .page-heading .primary-button { margin-top: 16px; }
-  .dashboard-intro { min-height: auto; padding: 26px 23px; }
-  .intro-seal { display: none; }
-  .quick-grid { grid-template-columns: 1fr; }
-  .quick-card { min-height: 112px; }
-  .form-grid { grid-template-columns: 1fr; }
-  .field.full, .form-section-label { grid-column: 1; }
-  .form-panel, .action-panel, .support-card, .panel { padding: 18px; }
-  .form-actions { flex-wrap: wrap; }
-  .form-actions button { flex: 1; }
+
+function updateActorHeader() {
+  const actor = actors[currentActor];
+  document.getElementById('actorName').textContent = actor.label;
+  document.getElementById('actorMeta').textContent = actor.meta;
+  document.getElementById('actorAvatar').textContent = actor.initials;
 }
+
+function renderDashboard() {
+  const actor = actors[currentActor];
+  const quickItems = getAllNavItems(currentActor).filter(key => key !== 'overview').slice(0, 6);
+  const workflows = dashboardWorkflows[currentActor] || dashboardWorkflows.default;
+  contentElement.innerHTML = `
+    <section class="dashboard-intro">
+      <div class="dashboard-intro-copy">
+        <div class="eyebrow">YOUR ORGRAD WORKSPACE</div>
+        <h1>Welcome to your ${esc(actor.label.toLowerCase())} workspace.</h1>
+        <p>${esc(actor.intro)} This preview uses empty states and form layouts only; no sample records are loaded.</p>
+      </div>
+      <div class="intro-seal" aria-hidden="true">O<small>ORGRAD</small></div>
+    </section>
+
+    <div class="section-heading">
+      <div><h2>Quick access</h2><p>Go directly to a task for your role.</p></div>
+      <span class="section-kicker">${quickItems.length} WORKSPACES</span>
+    </div>
+    <div class="quick-grid">
+      ${quickItems.map(key => {
+        const def = pageDefinitions[key] || {};
+        const label = navLabels[key][0];
+        const description = quickDescriptions[key] || def.description || 'Open this workspace to continue.';
+        return `<button class="quick-card" type="button" data-page="${key}">
+          <span class="quick-card-icon" aria-hidden="true">${esc(icons[key])}</span>
+          <strong>${esc(label)}</strong>
+          <span>${esc(description)}</span>
+        </button>`;
+      }).join('')}
+    </div>
+
+    <div class="section-heading">
+      <div><h2>Typical workflow</h2><p>Common tasks for this actor in the Orgrad requirements.</p></div>
+      <span class="section-kicker">ROLE GUIDE</span>
+    </div>
+    <div class="panel-grid">
+      <section class="panel">
+        <h3>${esc(actor.label)} workflow</h3>
+        <p class="panel-lead">The steps below describe the intended work sequence, not live database activity.</p>
+        <div class="workflow-list">
+          ${workflows.map((item, index) => `<div class="workflow-row"><span class="workflow-number">0${index + 1}</span><div><strong>${esc(item[0])}</strong><p>${esc(item[1])}</p></div></div>`).join('')}
+        </div>
+      </section>
+      <section class="panel">
+        <h3>Prototype status</h3>
+        <p class="panel-lead">This frontend is intentionally disconnected from the database.</p>
+        <div class="scope-note"><span class="note-label">Current state</span><p><strong>No data loaded.</strong> Forms validate required inputs in the browser but do not create, update, or retrieve records.</p></div>
+        <div class="scope-list">
+          <div><span>✓</span><span>Role-specific navigation for the actors identified in the use cases.</span></div>
+          <div><span>✓</span><span>Entry forms based on the supplied SQL table fields.</span></div>
+          <div><span>!</span><span>Section scheduling, classroom allocation, and full final-grade workflows are not in the current schema.</span></div>
+        </div>
+      </section>
+    </div>`;
+  document.getElementById('breadcrumbCurrent').textContent = 'OVERVIEW';
+}
+
+const quickDescriptions = {
+  myCourses: 'View course enrolments associated with your student record.',
+  myAssessments: 'Review the assessments attached to your courses.',
+  myRecord: 'Review your academic profile and transcript summary.',
+  students: 'Register a student and maintain admission details.',
+  faculty: 'Maintain faculty personal and employment information.',
+  staff: 'Register departmental staff and employee information.',
+  departments: 'Maintain department details and chairperson records.',
+  programs: 'Define degree programs and their credit requirements.',
+  degreeHistory: 'Link a student to a degree program and preserve program history.',
+  curriculum: 'Create curriculum versions for degree programs.',
+  courses: 'Maintain the university course catalog.',
+  semesters: 'Set up semester names, dates, and status.',
+  enrollments: 'Record student-to-course enrolments.',
+  teaching: 'Associate faculty members with courses.',
+  assessments: 'Create assignments, projects, quizzes, and exams.',
+  exams: 'Create examination and test records.',
+  marks: 'Record scores for assignment deliverables.',
+  transcripts: 'Create a transcript summary record.',
+  reports: 'Review the reporting scope and limitations.',
+  scheduling: 'Review timetable requirements that need more schema support.'
+};
+
+const dashboardWorkflows = {
+  student: [
+    ['Check your course enrolments', 'Course enrolments can be presented from Enrollment and Course once you are signed in.'],
+    ['Review assessments', 'See the scorable items associated with your enrolled courses.'],
+    ['Review academic history', 'Access your student profile, degree history, CGPA, and available transcript summary.']
+  ],
+  faculty: [
+    ['Review teaching assignments', 'Check the courses associated with your faculty PersonID.'],
+    ['Create course assessments', 'Add a scorable item and its assignment, quiz, project, homework, or exam subtype.'],
+    ['Record assignment scores', 'Enter the score for a student and assignment using Deliverable.']
+  ],
+  admissions: [
+    ['Capture personal details', 'Create the person record with contact and address details.'],
+    ['Register the student', 'Add the registration number, admission date, and optional current CGPA.'],
+    ['Link a degree program', 'Create a separate DegreeHistory record for the student and program.']
+  ],
+  registrar: [
+    ['Maintain student records', 'Review personal and academic information for enrolled students.'],
+    ['Manage course enrolment', 'Associate students with courses using the current course-level Enrollment table.'],
+    ['Issue transcript summaries', 'Create a transcript header with an issue date and optional CGPA.']
+  ],
+  hr: [
+    ['Create a person record', 'Capture the staff or faculty member’s personal information.'],
+    ['Create employee information', 'Record employee number, hire date, status, and salary.'],
+    ['Choose the employee subtype', 'Store faculty-specific information or departmental staff information.']
+  ],
+  departmentAdmin: [
+    ['Maintain departments', 'Record department details and the staff member appointed as chair.'],
+    ['Maintain people and programs', 'Keep faculty, staff, and degree program records aligned with departments.'],
+    ['Maintain the course catalog', 'Associate courses with a curriculum and semester.']
+  ],
+  departmentHead: [
+    ['Review department structure', 'Check the department and its chairperson information.'],
+    ['Review faculty records', 'Maintain faculty professional and employment information.'],
+    ['Assign teaching responsibilities', 'Link a faculty member to a course using Teaches.']
+  ],
+  academicAdmin: [
+    ['Set up the semester', 'Define the semester name, start date, end date, and status.'],
+    ['Maintain degree programs', 'Create programs under the departments that administer them.'],
+    ['Review performance reporting', 'Plan report outputs based on the available academic records and schema gaps.']
+  ],
+  programCoordinator: [
+    ['Create a curriculum version', 'Associate a degree program with a semester and version label.'],
+    ['Maintain the course catalog', 'Record course codes, credit hours, descriptions, and prerequisites.'],
+    ['Keep program structure current', 'Use CurriculumID to associate course records with the approved version.']
+  ],
+  timetableAdmin: [
+    ['Review course offerings', 'Course and semester records exist in the current SQL schema.'],
+    ['Define section and meeting data', 'These structures are required by the use cases but are not yet in the database.'],
+    ['Add conflict prevention', 'Room and faculty scheduling rules require additional entities and integrity constraints.']
+  ],
+  examController: [
+    ['Create examination records', 'Create a Scorable item and link Test and Exam subtype records.'],
+    ['Maintain exam metadata', 'Enter exam type, date, duration, question count, and maximum marks.'],
+    ['Coordinate marks processing', 'Exam mark entry and finalized course grades require additional schema support.']
+  ]
+};
+dashboardWorkflows.default = dashboardWorkflows.student;
+
+function fieldMarkup(field, index) {
+  if (field.section) return `<div class="form-section-label">${esc(field.section)}</div>`;
+  const id = `field-${field.name}-${index}`;
+  const required = field.required ? 'required' : '';
+  const requiredMark = field.required ? '<span class="required">*</span>' : '';
+  const full = field.full || field.type === 'textarea' ? 'full' : '';
+  const min = field.min !== undefined ? `min="${esc(field.min)}"` : '';
+  const max = field.maxValue !== undefined ? `max="${esc(field.maxValue)}"` : (field.max !== undefined && field.type !== 'textarea' ? `maxlength="${esc(field.max)}"` : '');
+  const maxLength = field.max !== undefined && (field.type === 'textarea' || field.type === 'text') ? `maxlength="${esc(field.max)}"` : '';
+  const step = field.step ? `step="${esc(field.step)}"` : '';
+  const when = field.when ? `data-when="${esc(Array.isArray(field.when) ? field.when.join('|') : field.when)}" hidden` : '';
+  let control = '';
+  if (field.type === 'textarea') {
+    control = `<textarea id="${id}" name="${esc(field.name)}" placeholder="Enter ${esc(field.label.toLowerCase())}" ${required} ${maxLength}></textarea>`;
+  } else if (field.type === 'select') {
+    control = `<select id="${id}" name="${esc(field.name)}" ${required}><option value="">Select ${esc(field.label.toLowerCase())}</option>${(field.options || []).map(option => `<option value="${esc(option)}">${esc(option)}</option>`).join('')}</select>`;
+  } else {
+    control = `<input id="${id}" name="${esc(field.name)}" type="${esc(field.type || 'text')}" placeholder="${field.type === 'number' ? 'Enter a value' : `Enter ${esc(field.label.toLowerCase())}`}" ${required} ${min} ${max} ${maxLength} ${step} />`;
+  }
+  return `<div class="field ${full}" ${when}><label for="${id}">${esc(field.label)}${requiredMark}</label>${control}${field.hint ? `<span class="field-hint">${esc(field.hint)}</span>` : ''}</div>`;
+}
+
+function renderRecordPage(key) {
+  const page = pageDefinitions[key];
+  const pageLabel = navLabels[key]?.[0] || page.title;
+  const hasForm = Array.isArray(page.fields) && page.fields.length > 0;
+  const actionButton = hasForm ? `<button class="primary-button" type="button" data-action="open-form"><span class="button-plus">＋</span>${esc(page.action)}</button>` : '';
+  const planned = page.planned ? `<div class="planned-banner"><span class="planned-icon">!</span><div><strong>Planned feature · not supported by the supplied schema</strong><p>The requirements describe this capability, but the provided SQL tables do not yet contain the fields and relationships needed to implement it faithfully.</p></div></div>` : '';
+  const emptyTitle = page.emptyTitle || 'No records loaded';
+  const emptyText = page.emptyText || (hasForm ? 'No records are displayed in this prototype. Use the form to review the fields for this workflow.' : 'This page is ready for a backend connection.');
+  const scopeHeading = page.planned ? 'Data model required' : 'Schema alignment';
+  const entityChip = page.entity ? `<span class="meta-chip"><strong>Tables</strong> ${esc(page.entity)}</span>` : '';
+  contentElement.innerHTML = `
+    <div class="page-heading">
+      <div><div class="eyebrow">${esc(page.eyebrow || 'WORKSPACE')}</div><h1>${esc(page.title)}</h1><p>${esc(page.description)}</p><div class="meta-strip">${entityChip}<span class="meta-chip"><strong>Mode</strong> ${hasForm ? 'Entry form preview' : 'Read-only preview'}</span></div></div>
+      ${actionButton}
+    </div>
+    ${planned}
+    <div class="page-columns">
+      <section class="action-panel">
+        <h2>${hasForm ? 'Record workspace' : 'Workspace overview'}</h2>
+        <p>${hasForm ? 'There are no records shown here. This screen focuses on the fields needed to carry out the selected task.' : 'This page does not display personal or institutional records until the application is connected to a data source.'}</p>
+        <div class="empty-state">
+          <span class="empty-icon" aria-hidden="true">${esc(icons[key] || 'O')}</span>
+          <h3>${esc(emptyTitle)}</h3>
+          <p>${esc(emptyText)}</p>
+          ${hasForm ? `<button class="secondary-button" type="button" data-action="open-form">${esc(page.action)}</button>` : ''}
+        </div>
+        ${hasForm ? `<section class="form-panel" id="formPanel" aria-label="${esc(page.formTitle)}">
+          <div class="form-heading"><div><h2>${esc(page.formTitle)}</h2><p>Fields marked with an asterisk are required by this screen.</p></div><button class="close-form" type="button" data-action="close-form" aria-label="Close form">×</button></div>
+          <form id="recordForm" novalidate>
+            <div class="form-grid">${page.fields.map(fieldMarkup).join('')}</div>
+            <div class="form-actions"><button class="secondary-button" type="reset">Clear fields</button><button class="primary-button" type="submit">Validate form</button></div>
+            <div class="form-feedback" id="formFeedback" role="status" aria-live="polite"></div>
+          </form>
+        </section>` : ''}
+      </section>
+      <aside>
+        <section class="support-card">
+          <h3>${scopeHeading}</h3>
+          <p>${esc(page.note || 'This screen is aligned to the current SQL schema.')}</p>
+        </section>
+        <section class="support-card">
+          <h3>What happens here?</h3>
+          <p>${hasForm ? 'The form provides a simple view of the information an actor would enter. In a connected application, the backend would validate foreign keys and database constraints before saving.' : 'Once authentication and a backend are available, this screen can be populated with records for the signed-in actor.'}</p>
+        </section>
+        <section class="support-card warning">
+          <span class="tag">Prototype limitation</span>
+          <h3>No database actions</h3>
+          <p>Submitting a form only checks the browser inputs. It does not save or send any information to SQL Server.</p>
+        </section>
+      </aside>
+    </div>`;
+  document.getElementById('breadcrumbCurrent').textContent = pageLabel.toUpperCase();
+  if (hasForm) setupForm(page);
+}
+
+function setupForm(page) {
+  const formPanel = document.getElementById('formPanel');
+  const form = document.getElementById('recordForm');
+  const feedback = document.getElementById('formFeedback');
+  const kindSelect = form.querySelector('[name="AssessmentKind"]');
+  if (kindSelect) {
+    kindSelect.addEventListener('change', () => {
+      form.querySelectorAll('[data-when]').forEach(wrapper => {
+        const allowed = wrapper.dataset.when.split('|');
+        const visible = allowed.includes(kindSelect.value);
+        wrapper.hidden = !visible;
+        const input = wrapper.querySelector('input, textarea, select');
+        if (input) {
+          input.disabled = !visible;
+          if (!visible) input.value = '';
+        }
+      });
+    });
+  }
+  form.addEventListener('reset', () => {
+    window.setTimeout(() => {
+      feedback.classList.remove('show');
+      form.querySelectorAll('[data-when]').forEach(wrapper => {
+        wrapper.hidden = true;
+        const input = wrapper.querySelector('input, textarea, select');
+        if (input) input.disabled = true;
+      });
+    }, 0);
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    feedback.classList.remove('show');
+    const invalid = [...form.querySelectorAll('input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')]
+      .find(control => !control.checkValidity());
+    if (invalid) {
+      invalid.reportValidity();
+      return;
+    }
+    const datePairs = [['StartDate', 'EndDate'], ['ChairStartDate', 'ChairEndDate']];
+    for (const [startName, endName] of datePairs) {
+      const start = form.elements[startName]?.value;
+      const end = form.elements[endName]?.value;
+      if (start && end && end < start) {
+        const endControl = form.elements[endName];
+        endControl.setCustomValidity('End date must be on or after the start date.');
+        endControl.reportValidity();
+        endControl.setCustomValidity('');
+        return;
+      }
+    }
+    feedback.textContent = 'The fields pass the browser checks. No record was saved: connect a backend/API to persist this form in Orgrad’s SQL database.';
+    feedback.classList.add('show');
+    showToast('Form validated. No data was saved in this frontend preview.');
+  });
+  form.querySelectorAll('input, select, textarea').forEach(control => {
+    control.addEventListener('input', () => control.setCustomValidity(''));
+  });
+}
+
+function showToast(message) {
+  toastElement.textContent = message;
+  toastElement.classList.add('show');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toastElement.classList.remove('show'), 3800);
+}
+
+function navigateTo(page) {
+  if (page !== 'overview' && !getAllNavItems(currentActor).includes(page)) return;
+  currentPage = page;
+  renderNavigation();
+  if (page === 'overview') renderDashboard();
+  else renderRecordPage(page);
+  sidebar.classList.remove('open');
+  contentElement.focus({ preventScroll: true });
+}
+
+navElement.addEventListener('click', event => {
+  const button = event.target.closest('[data-page]');
+  if (button) navigateTo(button.dataset.page);
+});
+
+contentElement.addEventListener('click', event => {
+  const pageButton = event.target.closest('[data-page]');
+  if (pageButton) {
+    navigateTo(pageButton.dataset.page);
+    return;
+  }
+  const action = event.target.closest('[data-action]')?.dataset.action;
+  if (action === 'open-form') {
+    const panel = document.getElementById('formPanel');
+    if (panel) {
+      panel.classList.add('open');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      panel.querySelector('input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')?.focus({ preventScroll: true });
+    }
+  } else if (action === 'close-form') {
+    document.getElementById('formPanel')?.classList.remove('open');
+  }
+});
+
+actorSelect.addEventListener('change', () => {
+  currentActor = actorSelect.value;
+  currentPage = 'overview';
+  updateActorHeader();
+  renderNavigation();
+  renderDashboard();
+});
+
+document.getElementById('mobileMenu').addEventListener('click', () => sidebar.classList.toggle('open'));
+document.addEventListener('click', event => {
+  if (window.innerWidth <= 820 && sidebar.classList.contains('open') && !sidebar.contains(event.target) && !event.target.closest('#mobileMenu')) {
+    sidebar.classList.remove('open');
+  }
+});
+
+updateActorHeader();
+renderNavigation();
+renderDashboard();
