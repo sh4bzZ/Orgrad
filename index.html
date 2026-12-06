@@ -1,1 +1,79 @@
-Hello World
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OrgradDB — Browser SQL Studio</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">◈ <span>OrgradDB</span> SQL Studio <small>Browser edition</small></div>
+  <div class="status" id="status">Loading PostgreSQL engine…</div>
+</header>
+
+<div class="app">
+  <aside>
+    <div class="side-title">DATABASE EXPLORER</div>
+    <div class="db-name">▣ OrgradDB <span class="pill">University schema</span></div>
+    <div class="tree" id="schema">Loading schema…</div>
+    <div class="hint">Preloaded university database with sample records. Changes are local to this browser session.</div>
+  </aside>
+
+  <main class="main">
+    <div class="toolbar">
+      <button class="btn primary" id="runBtn" disabled>▶ Execute</button>
+      <button class="btn" id="sampleBtn">Load query examples</button>
+      <button class="btn" id="clearBtn">Clear editor</button>
+      <button class="btn" id="resetBtn">Reset database</button>
+      <span class="shortcut">Ctrl + Enter · Separate batches with GO</span>
+    </div>
+
+    <section class="editor-wrap">
+      <div class="editor-head"><span>SQL Query Editor</span><span>PostgreSQL SQL · GO batch separator</span></div>
+      <div class="editor">
+        <div class="lines" id="lines">1</div>
+        <textarea class="sql" id="query" spellcheck="false" autocapitalize="off" autocomplete="off">-- Explore the preloaded OrgradDB database
+SELECT * FROM Person;
+
+GO
+
+-- Join students with their degree information
+SELECT
+    p.FirstName,
+    p.LastName,
+    s.RegistrationNumber,
+    s.CurrentCGPA,
+    dp.ProgramName
+FROM Person AS p
+JOIN Student AS s ON s.StudID = p.PersonID
+JOIN DegreeHistory AS dh ON dh.PersonID = s.StudID
+JOIN DegreeProgram AS dp ON dp.DegreeProgramID = dh.DegreeProgramID
+ORDER BY p.LastName;
+
+GO
+
+-- Count students enrolled in each course
+SELECT c.CourseName, COUNT(e.StudID) AS StudentCount
+FROM Course AS c
+LEFT JOIN Enrollment AS e ON e.CourseID = c.CourseID
+GROUP BY c.CourseID, c.CourseName
+ORDER BY StudentCount DESC;</textarea>
+      </div>
+    </section>
+
+    <section class="lower">
+      <div class="tabs">
+        <div class="tab active">Results & Messages</div>
+        <div class="result-meta" id="meta">Ready</div>
+      </div>
+      <div class="output" id="output"><div class="empty">Execute a query to see results.</div></div>
+    </section>
+    <div class="footer">
+      PostgreSQL powered by PGlite / WebAssembly. Database runs entirely in your browser.
+    </div>
+  </main>
+</div>
+</body>
+</html>
