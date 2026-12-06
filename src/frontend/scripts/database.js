@@ -1,3 +1,4 @@
+
 import { PGlite } from "https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/index.js";
 
 // PGlite runs inside this browser tab. IndexedDB keeps the database between reloads
