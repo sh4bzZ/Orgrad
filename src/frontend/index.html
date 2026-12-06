@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#112a36" />
+  <meta name="description" content="Orgrad university academic and student management frontend prototype." />
+  <title>Orgrad — University Workspace</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" aria-label="Orgrad home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="brand-copy"><strong>orgrad</strong><small>UNIVERSITY WORKSPACE</small></span>
+      </a>
+
+      <div class="role-switcher">
+        <label for="actorSelect">Preview as</label>
+        <select id="actorSelect" aria-label="Choose an actor view">
+          <option value="student">Student</option>
+          <option value="faculty">Faculty Member</option>
+          <option value="admissions">Admissions Officer</option>
+          <option value="registrar">Registrar</option>
+          <option value="hr">HR / Faculty Administrator</option>
+          <option value="departmentAdmin">Department Administrator</option>
+          <option value="departmentHead">Department Head</option>
+          <option value="academicAdmin">Academic Administrator</option>
+          <option value="programCoordinator">Program Coordinator</option>
+          <option value="timetableAdmin">Timetable Administrator</option>
+          <option value="examController">Examination Controller</option>
+        </select>
+        <p>Role preview only · no sign-in</p>
+      </div>
+
+      <nav class="main-nav" id="mainNav" aria-label="Main navigation"></nav>
+
+      <div class="sidebar-footer">
+        <div class="connection-indicator"><span></span><div><strong>Prototype mode</strong><small>Database not connected</small></div></div>
+        <div class="sidebar-footnote">Orgrad · Academic management</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button mobile-menu" id="mobileMenu" type="button" aria-label="Toggle navigation">☰</button>
+          <div class="breadcrumb"><span>ORGRAD</span><i>/</i><span id="breadcrumbCurrent">WORKSPACE</span></div>
+        </div>
+        <div class="topbar-right">
+          <span class="prototype-pill"><span></span> FRONTEND PREVIEW</span>
+          <div class="actor-avatar" id="actorAvatar" aria-hidden="true">S</div>
+          <div class="actor-heading"><strong id="actorName">Student</strong><small id="actorMeta">Personal workspace</small></div>
+        </div>
+      </header>
+
+      <div class="content-wrap" id="content" tabindex="-1"></div>
+      <footer class="page-footer">Orgrad is a proposed university management system. This frontend is a non-persistent UI prototype.</footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>
