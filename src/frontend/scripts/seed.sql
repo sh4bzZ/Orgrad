@@ -1,5 +1,4 @@
 -- Orgrad demonstration dataset. All names, identifiers, emails, marks and addresses below are fictional.
-
 -- Applied automatically only when every application table is empty.
 INSERT INTO Department (DepartmentID, DepartmentName, DepartmentCode, OfficeLocation, ContactMail, ChairID, ChairStartDate, ChairEndDate) VALUES
     (1, 'Computer Science', 'CS', 'North Campus · Block A, Floor 2', 'cs-office@example.edu', NULL, '2024-01-01', NULL),
